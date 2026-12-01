@@ -173,6 +173,14 @@ tbody tr[data-clickable]:active { background: var(--surface-alt); }
 
 .label-toolbar { max-width: 320px; }
 
+/* ── Gönüllü üyeliği sekmesi (volunteers.js) ─────────────────────────── */
+.reyon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px 16px; margin: 8px 0; white-space: normal; }
+.reyon-option { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.reyon-option input { width: auto; min-height: 0; }
+.new-volunteer { margin-top: 16px; padding: 12px 16px; border: 2px solid var(--pine); border-radius: 10px; }
+.new-volunteer code { font-size: 16px; font-weight: 800; user-select: all; }
+#volunteerTable td.reyon-cell { white-space: normal; }
+
 .status { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--surface-alt); }
 .status-disagreed { background: var(--warn-bg); color: var(--warn); }
 .status-approved { color: var(--pine); }

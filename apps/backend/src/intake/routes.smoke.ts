@@ -128,7 +128,7 @@ async function withServer<T>(app: express.Express, run: (baseUrl: string) => Pro
       body: JSON.stringify({ code: 'MRS-01', key: 'key-1' }),
     });
     assert.equal(ok.status, 200);
-    assert.deepEqual(await ok.json(), { ok: true, volunteerCode: 'MRS-01' });
+    assert.deepEqual(await ok.json(), { ok: true, volunteerCode: 'MRS-01', reyonlar: [] });
 
     const wrongKey = await fetch(`${baseUrl}/api/intake/auth/verify`, {
       method: 'POST',
@@ -601,6 +601,47 @@ async function withServer<T>(app: express.Express, run: (baseUrl: string) => Pro
 
     const rightKey = await fetch(`${baseUrl}/admin-only`, { headers: { [ADMIN_KEY_HEADER]: 'super-secret-admin' } });
     assert.equal(rightKey.status, 200);
+  });
+  delete process.env.INTAKE_ADMIN_KEY;
+}
+
+// ── /admin/volunteers: yalnız admin anahtarıyla; liste anahtar içermez ────
+// Bu testte gönüllüler INTAKE_VOLUNTEERS_JSON ile yönetiliyor: panelden
+// ekleme/değiştirme 409 döner ve gerçek volunteers.json dosyasına dokunulmaz.
+// Dosyaya yazma mantığı volunteers.smoke.ts'te ayrıca doğrulanır.
+{
+  const app = express();
+  app.use(express.json());
+  app.use('/api/intake', createIntakeRouter({ photosDir: testPhotosDir }));
+  process.env.INTAKE_ADMIN_KEY = 'super-secret-admin';
+  const adminHeaders = { [ADMIN_KEY_HEADER]: 'super-secret-admin', 'Content-Type': 'application/json' };
+
+  await withServer(app, async (baseUrl) => {
+    const noAdmin = await fetch(`${baseUrl}/api/intake/admin/volunteers`, {
+      headers: { [VOLUNTEER_CODE_HEADER]: 'MRS-01', [VOLUNTEER_KEY_HEADER]: 'key-1' },
+    });
+    assert.equal(noAdmin.status, 401, 'gönüllü kimliğiyle gönüllü listesi açılmamalı');
+
+    const list = await fetch(`${baseUrl}/api/intake/admin/volunteers`, { headers: adminHeaders });
+    assert.equal(list.status, 200);
+    const listText = await list.text();
+    assert.ok(listText.includes('MRS-01'));
+    assert.ok(!listText.includes('key-1'), 'liste anahtar içermemeli');
+
+    const create = await fetch(`${baseUrl}/api/intake/admin/volunteers`, {
+      method: 'POST',
+      headers: adminHeaders,
+      body: JSON.stringify({ reyonlar: ['icecek'] }),
+    });
+    assert.equal(create.status, 409);
+    assert.equal((await create.json()).error, 'volunteers_managed_by_env');
+
+    const createNoAdmin = await fetch(`${baseUrl}/api/intake/admin/volunteers`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reyonlar: ['icecek'] }),
+    });
+    assert.equal(createNoAdmin.status, 401, 'anahtarsız gönüllü eklenememeli');
   });
   delete process.env.INTAKE_ADMIN_KEY;
 }

@@ -75,15 +75,18 @@
   }
 
   // ── Sekmeler ──────────────────────────────────────────────────────────────
+  // Üç sekme: gönüllü kayıtları, etiket onayı, gönüllüler (volunteers.js).
+  // Seçim "admin-tab" olayıyla duyurulur; diğer betikler kendi sekmesini yükler.
+  const TABS = { intake: 'Intake', labels: 'Labels', volunteers: 'Volunteers' };
   function selectTab(name) {
-    const labels = name === 'labels';
-    el('tab-labels').hidden = !labels;
-    el('tab-intake').hidden = labels;
-    el('tabBtnLabels').classList.toggle('active', labels);
-    el('tabBtnIntake').classList.toggle('active', !labels);
-    el('tabBtnLabels').setAttribute('aria-selected', String(labels));
-    el('tabBtnIntake').setAttribute('aria-selected', String(!labels));
-    if (labels) void loadList();
+    for (const [key, suffix] of Object.entries(TABS)) {
+      const active = key === name;
+      el(`tab-${key}`).hidden = !active;
+      el(`tabBtn${suffix}`).classList.toggle('active', active);
+      el(`tabBtn${suffix}`).setAttribute('aria-selected', String(active));
+    }
+    if (name === 'labels') void loadList();
+    document.dispatchEvent(new CustomEvent('admin-tab', { detail: name }));
   }
 
   // ── Liste ─────────────────────────────────────────────────────────────────
@@ -542,6 +545,7 @@
   document.addEventListener('DOMContentLoaded', () => {
     el('tabBtnIntake').addEventListener('click', () => selectTab('intake'));
     el('tabBtnLabels').addEventListener('click', () => selectTab('labels'));
+    el('tabBtnVolunteers').addEventListener('click', () => selectTab('volunteers'));
     el('labelStatusFilter').addEventListener('change', () => void loadList());
   });
 })();

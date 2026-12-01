@@ -58,6 +58,56 @@
     localStorage.setItem(STORAGE_KEY, key);
   }
 
+  // ── Atanmış reyonlar (koordinatör belirler; yalnız yönlendirme, engel değil) ──
+  const STORAGE_REYONLAR = 'intake_volunteer_reyonlar';
+
+  function getAssignedReyonlar() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(STORAGE_REYONLAR) || '[]');
+      return Array.isArray(parsed) ? parsed.filter((r) => typeof r === 'string') : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function saveAssignedReyonlar(reyonlar) {
+    localStorage.setItem(STORAGE_REYONLAR, JSON.stringify(Array.isArray(reyonlar) ? reyonlar : []));
+  }
+
+  /** Bağlantı varsa atanmış reyonları sunucudan tazeler; yoksa son bilineni kullanır. */
+  async function refreshAssignedReyonlar() {
+    try {
+      const response = await apiFetch('/auth/ping');
+      if (!response.ok) return;
+      const body = await response.json();
+      saveAssignedReyonlar(body.reyonlar);
+    } catch {
+      // Çevrimdışı: kayıtlı liste kullanılır.
+    }
+  }
+
+  function reyonLabel(key) {
+    return (metaCache?.categories || []).find((c) => c.key === key)?.label ?? key;
+  }
+
+  /** Sonuç ekranında kategoriyi atanmış reyona ayarlar ve bilgi/uyarı metnini yazar. */
+  function applyAssignedReyon(preselect) {
+    const assigned = getAssignedReyonlar();
+    const select = el('categorySelect');
+    const hint = el('reyonHint');
+    if (assigned.length === 0) {
+      hint.hidden = true;
+      return;
+    }
+    if (preselect && !assigned.includes(select.value)) select.value = assigned[0];
+    const names = assigned.map(reyonLabel).join(', ');
+    hint.textContent = assigned.includes(select.value)
+      ? `Reyonun: ${names}`
+      : `Bu ürün senin reyonunda değil (${names}). Yine de gönderebilirsin; kategoriyi ürünün bulunduğu reyona göre seç.`;
+    hint.className = assigned.includes(select.value) ? 'hint' : 'hint warn';
+    hint.hidden = false;
+  }
+
   // ── Oturum (market + şehir, sessionStorage'da — sekme kapanınca biter) ───
   function getSession() {
     return {
@@ -405,6 +455,12 @@
         }
 
         saveCredentials(code, key);
+        try {
+          const body = await response.json();
+          saveAssignedReyonlar(body.reyonlar);
+        } catch {
+          saveAssignedReyonlar([]);
+        }
         await proceedAfterLogin();
       } catch {
         errorEl.textContent = 'Bağlantı kurulamadı, tekrar deneyin.';
@@ -415,6 +471,7 @@
 
   async function proceedAfterLogin() {
     void refreshProgress();
+    void refreshAssignedReyonlar();
     const session = getSession();
     if (session.chain && session.city) {
       showScreen('scan');
@@ -666,6 +723,7 @@
     }
 
     captureForm.hidden = false;
+    applyAssignedReyon(true);
     for (const key of Object.keys(capturedPhotos)) delete capturedPhotos[key];
     renderSlots(currentLookup.neededSlots);
     updateSubmitButtonState();
@@ -768,6 +826,7 @@
 
   function bindResultScreen() {
     el('submitProductBtn').addEventListener('click', () => void submitProduct());
+    el('categorySelect').addEventListener('change', () => applyAssignedReyon(false));
   }
 
   // ── Başlangıç ─────────────────────────────────────────────────────────

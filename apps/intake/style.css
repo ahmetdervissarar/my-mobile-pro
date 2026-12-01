@@ -87,6 +87,7 @@ button.secondary { background: var(--surface); color: var(--ink); border: 2px so
 button.link { background: none; color: var(--pine); font-weight: 700; padding: 8px 0; min-height: auto; }
 
 .hint { color: var(--muted); font-size: 13px; line-height: 1.5; }
+.hint.warn { color: var(--ink); font-weight: 700; }
 .error { color: var(--danger); font-weight: 700; font-size: 14px; margin-top: 12px; }
 .success { color: var(--pine); font-weight: 700; font-size: 14px; margin-top: 12px; }
 

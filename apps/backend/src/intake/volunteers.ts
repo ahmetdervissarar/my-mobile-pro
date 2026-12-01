@@ -21,22 +21,75 @@
  * Anahtarlar HİÇBİR ZAMAN loglanmaz (bkz. görev onayı, madde 3) — bu dosya
  * ve auth.ts, doğrulama başarısız olsa bile yalnızca kodu/yol bilgisini
  * loglar, asla denenen anahtarı.
+ *
+ * Kayıt biçimi (ikisi de geçerli):
+ *   - eski:  {"MRS-01": "anahtar"}
+ *   - yeni:  {"RS-001": {"key": "anahtar", "reyonlar": ["atistirmalik"], "olusturuldu": "<ISO>"}}
+ * Yeni biçim, koordinatör panelinden gönüllü eklenince yazılır
+ * (createVolunteer). Reyon yalnız yönlendirme içindir: gönüllü başka
+ * reyondan ürün de gönderebilir, engellenmez.
  */
-import { existsSync, readFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+
+import { isKnownCategory } from './constants.js';
+
+export interface VolunteerRecord {
+  key: string;
+  reyonlar: string[];
+  olusturuldu: string | null;
+}
+
+export interface VolunteerSummary {
+  code: string;
+  reyonlar: string[];
+  olusturuldu: string | null;
+}
+
+/** INTAKE_VOLUNTEERS_JSON ile yönetilen kurulumda panelden gönüllü eklenemez/değiştirilemez. */
+export class VolunteersManagedByEnvError extends Error {
+  constructor() {
+    super('Gönüllüler INTAKE_VOLUNTEERS_JSON ile yönetiliyor; panelden değiştirilemez.');
+  }
+}
+
+export class InvalidReyonError extends Error {
+  constructor() {
+    super('En az bir geçerli reyon seçilmeli.');
+  }
+}
+
+export class VolunteerNotFoundError extends Error {
+  constructor() {
+    super('Gönüllü bulunamadı.');
+  }
+}
 
 let cachedPath: string | null = null;
 let cachedRaw: string | null = null;
-let cachedVolunteers: Record<string, string> = {};
+let cachedVolunteers: Record<string, unknown> = {};
 let warnedEmpty = false;
 
-function loadFromEnv(): Record<string, string> | null {
+function toRecord(value: unknown): VolunteerRecord | null {
+  if (typeof value === 'string') return value ? { key: value, reyonlar: [], olusturuldu: null } : null;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const raw = value as Record<string, unknown>;
+  if (typeof raw.key !== 'string' || !raw.key) return null;
+  const reyonlar = Array.isArray(raw.reyonlar)
+    ? raw.reyonlar.filter((r): r is string => typeof r === 'string' && isKnownCategory(r))
+    : [];
+  const olusturuldu = typeof raw.olusturuldu === 'string' ? raw.olusturuldu : null;
+  return { key: raw.key, reyonlar, olusturuldu };
+}
+
+function loadFromEnv(): Record<string, unknown> | null {
   const raw = process.env.INTAKE_VOLUNTEERS_JSON?.trim();
   if (!raw) return null;
 
   try {
     const parsed = JSON.parse(raw) as unknown;
     if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      return parsed as Record<string, string>;
+      return parsed as Record<string, unknown>;
     }
     console.warn('[intake] INTAKE_VOLUNTEERS_JSON geçerli bir { kod: anahtar } nesnesi değil; yok sayılıyor.');
   } catch {
@@ -45,7 +98,7 @@ function loadFromEnv(): Record<string, string> | null {
   return null;
 }
 
-function loadFromFile(path: string): Record<string, string> {
+function loadFromFile(path: string): Record<string, unknown> {
   if (!existsSync(path)) return {};
 
   try {
@@ -56,7 +109,7 @@ function loadFromFile(path: string): Record<string, string> {
 
     const parsed = JSON.parse(raw) as unknown;
     const volunteers =
-      parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, string>) : {};
+      parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};
 
     cachedPath = path;
     cachedRaw = raw;
@@ -73,9 +126,15 @@ export function getVolunteersFilePath(dataDir: string): string {
   return `${dataDir}/volunteers.json`;
 }
 
-export function loadVolunteers(volunteersFilePath: string): Record<string, string> {
+/** Kod → kayıt. Bozuk satırlar (anahtarsız) atlanır. */
+export function loadVolunteers(volunteersFilePath: string): Record<string, VolunteerRecord> {
   const fromEnv = loadFromEnv();
-  const volunteers = fromEnv ?? loadFromFile(volunteersFilePath);
+  const raw = fromEnv ?? loadFromFile(volunteersFilePath);
+  const volunteers: Record<string, VolunteerRecord> = {};
+  for (const [code, value] of Object.entries(raw)) {
+    const record = toRecord(value);
+    if (record) volunteers[code] = record;
+  }
 
   if (Object.keys(volunteers).length === 0 && !warnedEmpty) {
     warnedEmpty = true;
@@ -91,7 +150,68 @@ export function loadVolunteers(volunteersFilePath: string): Record<string, strin
 export function verifyVolunteer(volunteersFilePath: string, code: string, key: string): boolean {
   if (!code || !key) return false;
   const volunteers = loadVolunteers(volunteersFilePath);
-  return volunteers[code] === key;
+  return Object.prototype.hasOwnProperty.call(volunteers, code) && volunteers[code].key === key;
+}
+
+/** Gönüllünün atanmış reyonları (yoksa boş). */
+export function getVolunteerReyonlar(volunteersFilePath: string, code: string): string[] {
+  const volunteers = loadVolunteers(volunteersFilePath);
+  return Object.prototype.hasOwnProperty.call(volunteers, code) ? volunteers[code].reyonlar : [];
+}
+
+/** Panel listesi: anahtarlar ASLA dönmez. */
+export function listVolunteers(volunteersFilePath: string): VolunteerSummary[] {
+  return Object.entries(loadVolunteers(volunteersFilePath))
+    .map(([code, record]) => ({ code, reyonlar: record.reyonlar, olusturuldu: record.olusturuldu }))
+    .sort((a, b) => a.code.localeCompare(b.code, 'tr'));
+}
+
+function normalizeReyonlar(reyonlar: unknown): string[] {
+  const list = Array.isArray(reyonlar) ? reyonlar.filter((r): r is string => typeof r === 'string') : [];
+  const unique = [...new Set(list.map((r) => r.trim()))];
+  if (unique.length === 0 || !unique.every((r) => isKnownCategory(r))) throw new InvalidReyonError();
+  return unique;
+}
+
+function writeVolunteersFile(volunteersFilePath: string, data: Record<string, unknown>): void {
+  const tmp = `${volunteersFilePath}.incoming`;
+  writeFileSync(tmp, JSON.stringify(data, null, 2) + '\n', 'utf8');
+  renameSync(tmp, volunteersFilePath);
+}
+
+function rawFileForWrite(volunteersFilePath: string): Record<string, unknown> {
+  if (process.env.INTAKE_VOLUNTEERS_JSON?.trim()) throw new VolunteersManagedByEnvError();
+  return { ...loadFromFile(volunteersFilePath) };
+}
+
+/**
+ * Yeni gönüllü: kod sıradaki "RS-###", anahtar rastgele üretilir. Anahtar
+ * yalnız bu dönüşte bir kez verilir; panel listesinde görünmez.
+ */
+export function createVolunteer(volunteersFilePath: string, reyonlar: unknown): { code: string; key: string } {
+  const normalized = normalizeReyonlar(reyonlar);
+  const data = rawFileForWrite(volunteersFilePath);
+  let max = 0;
+  for (const code of Object.keys(data)) {
+    const match = /^RS-(\d+)$/.exec(code);
+    if (match) max = Math.max(max, Number(match[1]));
+  }
+  const code = `RS-${String(max + 1).padStart(3, '0')}`;
+  const key = randomBytes(9).toString('base64url');
+  data[code] = { key, reyonlar: normalized, olusturuldu: new Date().toISOString() };
+  writeVolunteersFile(volunteersFilePath, data);
+  return { code, key };
+}
+
+/** Atanmış reyonları değiştirir; anahtar ve oluşturulma zamanı korunur. */
+export function updateVolunteerReyonlar(volunteersFilePath: string, code: string, reyonlar: unknown): VolunteerSummary {
+  const normalized = normalizeReyonlar(reyonlar);
+  const data = rawFileForWrite(volunteersFilePath);
+  const record = Object.prototype.hasOwnProperty.call(data, code) ? toRecord(data[code]) : null;
+  if (!record) throw new VolunteerNotFoundError();
+  data[code] = { key: record.key, reyonlar: normalized, olusturuldu: record.olusturuldu };
+  writeVolunteersFile(volunteersFilePath, data);
+  return { code, reyonlar: normalized, olusturuldu: record.olusturuldu };
 }
 
 /** Yalnız testler için — içerik önbelleğini sıfırlar. */

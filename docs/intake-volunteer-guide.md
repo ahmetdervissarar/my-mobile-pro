@@ -14,9 +14,9 @@ her şey telefonunun tarayıcısında çalışıyor.
 İsim, e-posta ya da şifre girmene gerek yok — yalnızca kodun ve anahtarın
 yeterli.
 
-**iPhone kullanıyorsan:** Barkod otomatik okuma şu an iPhone'da
-çalışmıyor (hangi tarayıcıyı kullanırsan kullan) — barkodu elle
-yazman gerekir. Bu sınırlama ekibimiz tarafından çalışılıyor.
+**Telefon fark etmez:** Barkod okuma Android'de ve iPhone'da çalışır.
+iPhone'da ilk açılışta okuyucu birkaç saniye yüklenir ("yükleniyor"
+yazısını görürsün); sonra normal kullanılır.
 
 ## Market kuralları
 
@@ -26,9 +26,11 @@ yazman gerekir. Bu sınırlama ekibimiz tarafından çalışılıyor.
   İzin verilmezse ısrar etme, başka bir markete geç.
 - Rafı boşaltma, ürünleri yerinden oynatma, geçiş yolunu kapatma —
   müşterilere ve çalışanlara engel olmadan toplamaya çalış.
-- Koordinatörün sana verdiği kategoriden topla.
-- **"Zaten toplandı" veya "verisi tam"** mesajını görürsen fotoğraf
-  çekmeden sıradaki ürüne geç — en çok zamanı sana bu kazandırır.
+- Koordinatörün sana verdiği **reyondan** topla. Reyonun girişte ekranda
+  yazar ("Reyonun: Atıştırmalık").
+- **"Zaten toplandı", "verisi tam" veya "okundu, onay bekliyor"** mesajını
+  görürsen fotoğraf çekmeden sıradaki ürüne geç — en çok zamanı sana bu
+  kazandırır.
 
 ## 1. Giriş
 
@@ -55,9 +57,8 @@ yazmana gerek yok — yalnızca market adı ve şehir yeterli.
 - **Okunamadıysa:** "Barkod okunamadı" mesajını görürsün — yakından, düz
   ve iyi ışıkta tekrar çek. İkinci denemede de okunmazsa "Barkodu elle
   gir" bağlantısı çıkar; oradan numarayı yazıp "Ara"ya basabilirsin.
-- **iPhone/Safari'de** (veya barkodu otomatik okumayan herhangi bir
-  tarayıcıda) "Barkodu çek" düğmesi yerine doğrudan elle giriş alanı
-  açık gelir.
+- Telefonundaki tarayıcı barkod okuyucuyu hiç yükleyemezse "Barkodu çek"
+  düğmesi yerine doğrudan elle giriş alanı açık gelir.
 
 ## 4. Ekrandaki mesaja göre devam et
 
@@ -65,6 +66,14 @@ yazmana gerek yok — yalnızca market adı ve şehir yeterli.
   bir sonraki ürüne geç.
 - **"Katalogda var, verisi tam"** → Fotoğraf gerekmiyor, bir sonraki
   ürüne geç.
+- **"Bu ürünün etiketi okundu, onay bekliyor"** → Fotoğraf gerekmiyor,
+  bir sonraki ürüne geç.
+- **"Teyit gerekiyor — yalnızca …"** → Bu ürünün daha önceki fotoğrafı
+  okunamadı. Yalnızca ekranda yazan fotoğrafı çek ve altındaki notu oku
+  (ör. "Kapak bandı listeyi örtüyor" → bandı kaldırmadan, listenin
+  tamamının göründüğü açıdan çek). İçindekiler isteniyorsa listenin
+  başı, sonu ve altındaki alerjen / "içerebilir" cümlesi aynı karede
+  görünsün.
 - **"Katalogda var ama eksik"** → Yalnızca ekranda istenen fotoğrafları
   çek (ör. yalnızca içindekiler).
 - **"Yeni ürün"** → 3 fotoğraf gerekiyor: **ön yüz**, **içindekiler**,
@@ -79,9 +88,11 @@ besin tablosu — bulanık olursa kullanılamaz).
 **⚠️ Fotoğraflarda insan olmamalı.** Yalnızca ürünü, içindekiler
 bölümünü ve besin tablosunu çek — çevredeki insanları kadraja alma.
 
-Kategoriyi ürünün bulunduğu **reyona göre** seç (ör. süt reyonundaki bir
-ürün → "Süt ve süt ürünleri"). Hangisini seçeceğinden emin değilsen
-"Diğer"i işaretle. Tüm fotoğraflar tamam olunca "Gönder"e bas.
+Kategori, sana atanan reyona göre kendiliğinden seçili gelir. Ürün başka
+bir reyondaysa kategoriyi ürünün bulunduğu **reyona göre** değiştir (ör.
+süt reyonundaki bir ürün → "Süt ve süt ürünleri"); ekranda "senin
+reyonunda değil" uyarısı çıkar ama gönderebilirsin. Hangisini seçeceğinden
+emin değilsen "Diğer"i işaretle. Tüm fotoğraflar tamam olunca "Gönder"e bas.
 
 ## 6. Bağlantı yoksa ne olur?
 
@@ -99,8 +110,8 @@ bugün topladığın ürün sayısı ve tüm ekibin toplamı.
 - **Giriş yapamıyorum:** Kod/anahtarını koordinatörle doğrula — yanlış
   yazılmış olabilir.
 - **Kamera açılmıyor / barkod hep okunamıyor:** Tarayıcı izin isterse
-  "İzin ver"e bas. iPhone'da otomatik okuma şu an hiç çalışmıyor
-  (yukarıdaki not) — "Barkodu elle gir" bağlantısından numarayı elle yaz.
+  "İzin ver"e bas. Barkod yine okunmazsa "Barkodu elle gir"
+  bağlantısından numarayı elle yaz.
 - **Bir ürünü yanlışlıkla gönderdim:** Koordinatörüne haber ver, sistemde
   düzeltilebilir.
 - **Başka bir sorun:** Koordinatörünle iletişime geç.

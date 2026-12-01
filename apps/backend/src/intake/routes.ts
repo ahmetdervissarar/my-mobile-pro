@@ -40,7 +40,16 @@ import { evaluateBarcodeLookup, type IntakePhotoSlot } from './lookup.js';
 import { savePhoto } from './photoStorage.js';
 import { validatePhotoUpload } from './photoValidation.js';
 import { createRateLimiter, keyByVolunteerOrIp } from './rateLimit.js';
-import { verifyVolunteer } from './volunteers.js';
+import {
+  createVolunteer,
+  getVolunteerReyonlar,
+  InvalidReyonError,
+  listVolunteers,
+  updateVolunteerReyonlar,
+  verifyVolunteer,
+  VolunteerNotFoundError,
+  VolunteersManagedByEnvError,
+} from './volunteers.js';
 
 const PHOTO_SLOTS: IntakePhotoSlot[] = ['front', 'ingredients', 'nutrition'];
 /** submissionId (UUID) + '-' + slot + uzantı — istemciden gelen serbest bir yol DEĞİL. */
@@ -86,11 +95,12 @@ export function createIntakeRouter(options: CreateIntakeRouterOptions = {}): Rou
       return;
     }
 
-    res.json({ ok: true, volunteerCode: code });
+    res.json({ ok: true, volunteerCode: code, reyonlar: getVolunteerReyonlar(volunteersFilePath, code) });
   });
 
   router.get('/auth/ping', volunteerAuth, (req, res) => {
-    res.json({ ok: true, volunteerCode: req.intakeVolunteerCode });
+    const code = req.intakeVolunteerCode!;
+    res.json({ ok: true, volunteerCode: code, reyonlar: getVolunteerReyonlar(volunteersFilePath, code) });
   });
 
   router.get('/lookup', volunteerAuth, (req, res) => {
@@ -256,6 +266,47 @@ export function createIntakeRouter(options: CreateIntakeRouterOptions = {}): Rou
 
   router.get('/admin/stats', requireAdminAuth, (_req, res) => {
     res.json({ ok: true, stats: getAdminStats() });
+  });
+
+  // ── Gönüllü üyeliği (koordinatör) ────────────────────────────────────────
+  // Anahtar yalnız oluşturma yanıtında bir kez döner; liste anahtar içermez.
+  const volunteerWriteError = (err: unknown, res: express.Response): boolean => {
+    if (err instanceof VolunteersManagedByEnvError) {
+      res.status(409).json({ ok: false, error: 'volunteers_managed_by_env' });
+      return true;
+    }
+    if (err instanceof InvalidReyonError) {
+      res.status(400).json({ ok: false, error: 'invalid_reyon' });
+      return true;
+    }
+    if (err instanceof VolunteerNotFoundError) {
+      res.status(404).json({ ok: false, error: 'volunteer_not_found' });
+      return true;
+    }
+    return false;
+  };
+
+  router.get('/admin/volunteers', requireAdminAuth, (_req, res) => {
+    res.json({ ok: true, volunteers: listVolunteers(volunteersFilePath) });
+  });
+
+  router.post('/admin/volunteers', requireAdminAuth, (req, res) => {
+    try {
+      const created = createVolunteer(volunteersFilePath, req.body?.reyonlar);
+      console.log(`[intake] yeni gönüllü eklendi: ${created.code}`);
+      res.status(201).json({ ok: true, code: created.code, key: created.key });
+    } catch (err) {
+      if (!volunteerWriteError(err, res)) throw err;
+    }
+  });
+
+  router.put('/admin/volunteers/:code', requireAdminAuth, (req, res) => {
+    try {
+      const updated = updateVolunteerReyonlar(volunteersFilePath, String(req.params.code), req.body?.reyonlar);
+      res.json({ ok: true, volunteer: updated });
+    } catch (err) {
+      if (!volunteerWriteError(err, res)) throw err;
+    }
   });
 
   router.get('/admin/pending', requireAdminAuth, (_req, res) => {

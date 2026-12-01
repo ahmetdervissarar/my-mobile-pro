@@ -31,7 +31,27 @@
       <nav class="tabs" role="tablist">
         <button id="tabBtnIntake" class="tab active" role="tab" aria-selected="true">Gönüllü kayıtları</button>
         <button id="tabBtnLabels" class="tab" role="tab" aria-selected="false">Etiket onayı</button>
+        <button id="tabBtnVolunteers" class="tab" role="tab" aria-selected="false">Gönüllüler</button>
       </nav>
+
+      <!-- 2c) Gönüllü üyeliği (volunteers.js) -->
+      <div id="tab-volunteers" hidden>
+        <h2>Yeni gönüllü</h2>
+        <p class="hint">Gönüllünün çalışacağı reyonları seç. Kod ve erişim anahtarı otomatik üretilir. Anahtar yalnız bir kez gösterilir; gönüllüye sen ilet.</p>
+        <div id="newVolunteerReyonlar" class="reyon-grid"></div>
+        <button id="createVolunteerBtn" class="primary">Gönüllü ekle</button>
+        <p id="volunteerError" class="error" hidden></p>
+        <div id="newVolunteerResult" class="new-volunteer" hidden></div>
+
+        <h2>Gönüllüler</h2>
+        <p class="hint">Reyonları değiştirmek için satırdaki "Düzenle"ye bas. Anahtarlar burada görünmez.</p>
+        <div class="table-scroll">
+          <table id="volunteerTable">
+            <thead><tr><th>Kod</th><th>Reyonlar</th><th>Eklenme</th><th></th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
 
       <!-- 2b) Etiket onayı (labels.js) -->
       <div id="tab-labels" hidden>
@@ -131,5 +151,6 @@
 
   <script src="app.js"></script>
   <script src="labels.js"></script>
+  <script src="volunteers.js"></script>
 </body>
 </html>
