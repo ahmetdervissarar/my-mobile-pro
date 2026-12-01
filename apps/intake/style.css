@@ -118,7 +118,7 @@ button.link { background: none; color: var(--pine); font-weight: 700; padding: 8
   margin-bottom: 12px;
 }
 
-.result-status.duplicate, .result-status.complete { color: var(--pine); }
+.result-status.duplicate, .result-status.complete, .result-status.pending_review { color: var(--pine); }
 .result-status.missing_fields, .result-status.new { color: var(--ink); }
 
 .barcode-display {

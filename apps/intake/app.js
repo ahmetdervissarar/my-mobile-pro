@@ -647,11 +647,23 @@
       return;
     }
 
+    if (currentLookup.status === 'pending_review') {
+      statusEl.textContent = 'Bu ürünün etiketi okundu, onay bekliyor — fotoğraf gerekmiyor. Sıradaki ürüne geç.';
+      captureForm.hidden = true;
+      return;
+    }
+
     const productName = currentLookup.productName ? ` (${currentLookup.productName})` : '';
-    statusEl.textContent =
-      currentLookup.status === 'new'
-        ? `Yeni ürün${productName} — 3 fotoğraf gerekiyor.`
-        : `Katalogda var ama eksik${productName} — yalnızca eksik olanlar isteniyor.`;
+    if (currentLookup.needReason === 'teyit') {
+      const slotNames = currentLookup.neededSlots.map((slot) => SLOT_LABELS[slot] || slot).join(', ');
+      const note = currentLookup.note ? ` Not: ${currentLookup.note}` : '';
+      statusEl.textContent = `Teyit gerekiyor${productName} — yalnızca ${slotNames}.${note}`;
+    } else {
+      statusEl.textContent =
+        currentLookup.status === 'new'
+          ? `Yeni ürün${productName} — 3 fotoğraf gerekiyor.`
+          : `Katalogda var ama eksik${productName} — yalnızca eksik olanlar isteniyor.`;
+    }
 
     captureForm.hidden = false;
     for (const key of Object.keys(capturedPhotos)) delete capturedPhotos[key];

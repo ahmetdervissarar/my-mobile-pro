@@ -14,11 +14,18 @@ import { getCurrentVerified, isLabelStoreDbReady } from '../labelStore/db.js';
 import type { VerifiedLabelProduct } from '../labelStore/types.js';
 import { isValidGtin } from '../tools/offTurkey/normalize.js';
 
+import { findCollectionNeed } from './collectionNeeds.js';
+import { getIntakeCollectionNeedsFilePath } from './config.js';
 import { abandonSubmission, findSubmissionByBarcode, INTAKE_REOPEN_AFTER_MS } from './db.js';
 
 export type IntakePhotoSlot = 'front' | 'ingredients' | 'nutrition';
 
-export type IntakeLookupStatus = 'invalid_gtin' | 'duplicate' | 'complete' | 'missing_fields' | 'new';
+/**
+ * pending_review: etiketi okunmuş, insan onayı bekliyor — fotoğraf istenmez
+ * (toplama ihtiyaç listesi, collectionNeeds.ts). "complete" DEĞİLDİR: veri
+ * henüz doğrulanmış sayılmaz, yalnız yeniden fotoğraf gerekmez.
+ */
+export type IntakeLookupStatus = 'invalid_gtin' | 'duplicate' | 'complete' | 'pending_review' | 'missing_fields' | 'new';
 
 export interface IntakeLookupResult {
   status: IntakeLookupStatus;
@@ -26,6 +33,15 @@ export interface IntakeLookupResult {
   productName?: string | null;
   collectedAt?: string;
   volunteerCode?: string;
+  /** Teyit listesinden gelen istekte 'teyit'; diğer durumlarda yok. */
+  needReason?: 'teyit';
+  /** Teyit isteğinde gönüllüye gösterilecek kısa not; yoksa null. */
+  note?: string | null;
+}
+
+export interface EvaluateBarcodeLookupOptions {
+  /** Yalnız testler için — production'da config.ts'in gerçek yolu kullanılır. */
+  collectionNeedsFilePath?: string;
 }
 
 /** catalog.ts'in CompletenessResult.missingFields'ından "besin tablosu fotoğrafı" ile giderilebilecek alanlar. */
@@ -51,7 +67,11 @@ function neededSlotsFromMissingFields(missingFields: string[]): IntakePhotoSlot[
  * için gerekli — hangi gönüllünün lookup yaptığını bilmeden bu karar
  * verilemez (bkz. görev onayı, madde 4b).
  */
-export function evaluateBarcodeLookup(barcode: string, volunteerCode: string): IntakeLookupResult {
+export function evaluateBarcodeLookup(
+  barcode: string,
+  volunteerCode: string,
+  options: EvaluateBarcodeLookupOptions = {},
+): IntakeLookupResult {
   if (!isValidGtin(barcode)) {
     return { status: 'invalid_gtin', neededSlots: [] };
   }
@@ -83,6 +103,25 @@ export function evaluateBarcodeLookup(barcode: string, volunteerCode: string): I
 
   const catalogProduct = getCatalog().byId.get(barcode);
   const verified = currentVerifiedOrNull(barcode);
+
+  // Etiket hattındaki durum (toplama ihtiyaç listesi). Onaylı kayıt varsa
+  // bu liste kullanılmaz: onaylı kaydın karşıladığı yüzler aşağıda zaten
+  // düşülür ve onay her zaman daha güncel bilgidir.
+  if (!verified) {
+    const need = findCollectionNeed(options.collectionNeedsFilePath ?? getIntakeCollectionNeedsFilePath(), barcode);
+    if (need?.status === 'onay_bekliyor') {
+      return { status: 'pending_review', neededSlots: [], productName: catalogProduct?.name ?? null };
+    }
+    if (need?.status === 'teyit') {
+      return {
+        status: 'missing_fields',
+        neededSlots: need.neededSlots,
+        productName: catalogProduct?.name ?? null,
+        needReason: 'teyit',
+        note: need.note,
+      };
+    }
+  }
 
   if (catalogProduct) {
     const neededSlots = withoutSlotsCoveredByVerified(neededSlotsFromMissingFields(catalogProduct.missingFields), verified);

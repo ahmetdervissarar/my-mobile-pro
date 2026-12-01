@@ -24,3 +24,12 @@ export function getIntakeVolunteersFilePath(): string {
 export function getIntakePhotosDir(): string {
   return resolve(getIntakeDataDir(), 'photos');
 }
+
+/**
+ * Toplama ihtiyaç listesi (etiket deposu + teyit listesinden üretilir;
+ * scripts/label-pipeline/toplama-ihtiyac.mts). Dosya yoksa lookup eski
+ * davranışını sürdürür.
+ */
+export function getIntakeCollectionNeedsFilePath(): string {
+  return resolve(getIntakeDataDir(), 'toplama-ihtiyac.json');
+}

@@ -164,6 +164,12 @@ export function createIntakeRouter(options: CreateIntakeRouterOptions = {}): Rou
       return;
     }
 
+    // Etiketi okunmuş, onay bekliyor: yeni fotoğraf gerekmez (collectionNeeds.ts).
+    if (lookupResult.status === 'pending_review') {
+      res.status(409).json({ ok: false, error: 'pending_review' });
+      return;
+    }
+
     try {
       const submission = createSubmission({
         barcode,
