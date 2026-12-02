@@ -8,8 +8,8 @@ her şey telefonunun tarayıcısında çalışıyor.
 
 - **Gönüllü kodun** (ör. `MRS-01`)
 - **Erişim anahtarın**
-- **Sayfanın adresi** (koordinatör sana WhatsApp/e-posta ile gönderecek,
-  ör. `http://192.168.1.23:3001/intake/`)
+- **Sayfanın adresi:** `https://gonullu.rafskoru.com.tr/intake/`
+  (sunucu açılınca geçerli olur; koordinatör ayrıca gönderir)
 
 İsim, e-posta ya da şifre girmene gerek yok — yalnızca kodun ve anahtarın
 yeterli.
@@ -26,6 +26,12 @@ yazısını görürsün); sonra normal kullanılır.
   İzin verilmezse ısrar etme, başka bir markete geç.
 - Rafı boşaltma, ürünleri yerinden oynatma, geçiş yolunu kapatma —
   müşterilere ve çalışanlara engel olmadan toplamaya çalış.
+- **Yalnızca ürün ambalajını çek.** İnsanları, market çalışanlarını,
+  kasaları, ekranları, fiyat etiketlerini ve market içini geniş açıyla
+  çekme. Kadraja biri girerse fotoğrafı yeniden çek.
+- Görevli çekimi bırakmanı isterse tartışma, bırak.
+- Fotoğrafları **yalnızca bu sayfadan** gönder; WhatsApp, sosyal medya
+  veya e-postayla paylaşma.
 - Koordinatörün sana verdiği **reyondan** topla. Reyonun girişte ekranda
   yazar ("Reyonun: Atıştırmalık").
 - **"Zaten toplandı", "verisi tam" veya "okundu, onay bekliyor"** mesajını
@@ -34,7 +40,9 @@ yazısını görürsün); sonra normal kullanılır.
 
 ## 1. Giriş
 
-Sayfayı aç, gönüllü kodunu ve erişim anahtarını gir, "Giriş yap"a bas.
+Sayfayı aç, gönüllü kodunu ve erişim anahtarını gir. "Bilgilendirme metnini
+ve çalışma kurallarını okudum" kutusunu işaretle (bağlantıya dokunarak metni
+okuyabilirsin), sonra "Giriş yap"a bas.
 Telefonun bunu hatırlar — bir daha girmen gerekmez.
 
 ## 2. Market ve şehir seç
@@ -117,6 +125,9 @@ bugün topladığın ürün sayısı ve tüm ekibin toplamı.
 - **Başka bir sorun:** Koordinatörünle iletişime geç.
 
 ## Katılım ve onay
+
+Ayrıntılı bilgilendirme metni (KVKK) ve çalışma kuralları giriş
+sayfasındaki bağlantıda: `/intake/bilgilendirme.html`.
 
 - Çektiğin fotoğraflar RafSkoru projesinde ürün/beslenme verisini
   tamamlamak için kullanılır.

@@ -441,6 +441,12 @@
         return;
       }
 
+      if (!el('loginAck').checked) {
+        errorEl.textContent = 'Devam etmek için bilgilendirme metnini ve çalışma kurallarını okuduğunu işaretle.';
+        errorEl.hidden = false;
+        return;
+      }
+
       try {
         const response = await fetch('/api/intake/auth/verify', {
           method: 'POST',

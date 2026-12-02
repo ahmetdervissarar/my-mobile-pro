@@ -6,7 +6,8 @@ yalnız gönüllü aracı, OFF kataloğu ve toplama ihtiyaç listesi gider.
 
 | | |
 |---|---|
-| Sağlayıcı | Natro XCloud 2 (Türkiye lokasyonu), Ubuntu 24.04 |
+| Sağlayıcı | Natro XCloud 1 (1 vCPU, 1 GB bellek, 20 GB disk; Türkiye lokasyonu), Ubuntu 24.04 |
+| Ölçüm (2026-12-02) | Program yaklaşık 140 MB bellek kullanır; gönüllü fotoğrafı yaklaşık 0,5 MB (ürün başı ~1,5 MB). Disk, fotoğraflar bilgisayara çekilip sunucudan silinerek boş tutulur. |
 | Adres | `https://gonullu.rafskoru.com.tr` |
 | Program | `/srv/rafskoru/apps/backend`, systemd hizmeti `rafskoru-backend` |
 | HTTPS | Caddy, Let's Encrypt (otomatik yenileme) |
@@ -17,7 +18,8 @@ Kurallar: her dış kaynak (paket deposu, sertifika) kurulum anında proje sahib
 dosyasında durur (izin 600) ve proje sahibine bir kez iletilir; hiçbir belgeye yazılmaz.
 
 ## 0. Proje sahibinin yapacakları
-1. Natro'dan XCloud 2 paketini Ubuntu 24.04 ile al; root/SSH ve 1 IPv4 olduğunu doğrula.
+1. Natro'dan XCloud 1 paketini Ubuntu 24.04 ile al (aylık ya da 3 aylık ödeme); root/SSH ve 1 IPv4
+   olduğunu doğrula. Bellek yetmezse paket sonradan büyütülür.
 2. Bilgisayarda SSH anahtarı üret (PowerShell): `ssh-keygen -t ed25519 -f $HOME\.ssh\rafskoru_sunucu -C rafskoru-sunucu`
    Açık anahtar `rafskoru_sunucu.pub` dosyasıdır; sunucuya yalnız o verilir.
 3. Natro alan adı panelinde DNS kaydı: tür `A`, ad `gonullu`, değer `<sunucu IPv4>`.
@@ -29,6 +31,9 @@ adduser --disabled-password --gecos "" yonetici && usermod -aG sudo yonetici
 #   /etc/ssh/sshd_config: PasswordAuthentication no, PermitRootLogin no
 apt update && apt -y upgrade && apt -y install unattended-upgrades ufw
 ufw allow OpenSSH && ufw allow 80/tcp && ufw allow 443/tcp && ufw enable   # 3001 dışarıya KAPALI
+# 1 GB bellek kurulumda (npm ci) dar kalabilir: 2 GB yedek bellek (swap) ekle
+fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+echo '/swapfile none swap sw 0 0' >> /etc/fstab
 ```
 
 ## 2. Node.js (>= 22.5) ve Caddy

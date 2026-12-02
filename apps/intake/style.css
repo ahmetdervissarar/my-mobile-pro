@@ -167,3 +167,17 @@ button.link { background: none; color: var(--pine); font-weight: 700; padding: 8
 
 .slot-card input[type="file"] { display: none; }
 .slot-card .slot-capture-btn { width: 100%; margin-top: 0; }
+
+/* Bilgilendirme ve kurallar sayfası */
+.doc { line-height: 1.55; }
+.doc h2 { font-size: 18px; margin-top: 28px; }
+.doc h3 { font-size: 15px; margin: 20px 0 6px; }
+.doc ul { padding-left: 20px; }
+.doc li { margin-bottom: 6px; }
+.doc a { color: var(--pine); }
+.draft-note { background: var(--warn-bg); color: var(--warn); font-weight: 700; padding: 10px 12px; border-radius: 8px; font-size: 14px; }
+
+/* Girişte bilgilendirme onay kutusu */
+.ack-row { display: flex; gap: 10px; align-items: flex-start; margin: 16px 0 4px; font-size: 14px; font-weight: 400; color: var(--ink); }
+.ack-row input[type="checkbox"] { width: 22px; min-height: 22px; height: 22px; margin: 0; flex: 0 0 auto; }
+.ack-row a { color: var(--pine); }
