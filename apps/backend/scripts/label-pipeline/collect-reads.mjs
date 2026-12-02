@@ -144,7 +144,9 @@ for (const entry of manifest) {
   });
   const importFile = {
     barcode: entry.barcode,
-    photoSource: 'off_photo',
+    // OFF partilerinde 'off_photo'; gönüllü partilerinde (gonullu-parti.mts) 'intake'.
+    // Tanınmayan değer sessizce OFF sayılmaz: aktarımda depo doğrulaması reddeder.
+    photoSource: entry.photoSource ?? 'off_photo',
     photos: entry.photos.map((photo) => ({ slot: photo.slot, ref: photo.ref, attribution: photo.attribution })),
     observedAt: entry.observedAt,
     declaredProductKind: null,
