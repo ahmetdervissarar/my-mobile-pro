@@ -12,7 +12,13 @@ import express from 'express';
 import { loadCatalog } from '../catalog/catalog.js';
 import type { OffImportRecord } from '../tools/offTurkey/normalize.js';
 
-import { ADMIN_KEY_HEADER, requireAdminAuth, VOLUNTEER_CODE_HEADER, VOLUNTEER_KEY_HEADER } from './auth.js';
+import {
+  __resetAdminAuthFailuresForTesting,
+  ADMIN_KEY_HEADER,
+  requireAdminAuth,
+  VOLUNTEER_CODE_HEADER,
+  VOLUNTEER_KEY_HEADER,
+} from './auth.js';
 import { __resetIntakeDbForTesting } from './db.js';
 import { createIntakeRouter, createIntakeUnavailableRouter } from './routes.js';
 import { __resetVolunteersCacheForTesting } from './volunteers.js';
@@ -644,6 +650,38 @@ async function withServer<T>(app: express.Express, run: (baseUrl: string) => Pro
     assert.equal(createNoAdmin.status, 401, 'anahtarsız gönüllü eklenememeli');
   });
   delete process.env.INTAKE_ADMIN_KEY;
+}
+
+// ── Yönetici anahtarı kaba kuvvet koruması ────────────────────────────────
+// 10 yanlış denemeden sonra aynı adresten doğru anahtar da 429 alır;
+// sayaç sıfırlanınca doğru anahtar yeniden çalışır.
+{
+  const app = express();
+  app.get('/admin-only', requireAdminAuth, (_req, res) => res.json({ ok: true }));
+  process.env.INTAKE_ADMIN_KEY = 'super-secret-admin';
+  __resetAdminAuthFailuresForTesting();
+
+  await withServer(app, async (baseUrl) => {
+    for (let i = 0; i < 10; i += 1) {
+      const wrong = await fetch(`${baseUrl}/admin-only`, { headers: { [ADMIN_KEY_HEADER]: `yanlis-${i}` } });
+      assert.equal(wrong.status, 401);
+    }
+    const blocked = await fetch(`${baseUrl}/admin-only`, { headers: { [ADMIN_KEY_HEADER]: 'super-secret-admin' } });
+    assert.equal(blocked.status, 429, '10 yanlış denemeden sonra doğru anahtar da beklemeli');
+    assert.equal((await blocked.json()).error, 'too_many_admin_attempts');
+
+    const sameLengthWrong = await fetch(`${baseUrl}/admin-only`, { headers: { [ADMIN_KEY_HEADER]: 'super-secret-admix' } });
+    assert.equal(sameLengthWrong.status, 429, 'engel sürerken her istek reddedilmeli');
+
+    __resetAdminAuthFailuresForTesting();
+    const afterReset = await fetch(`${baseUrl}/admin-only`, { headers: { [ADMIN_KEY_HEADER]: 'super-secret-admin' } });
+    assert.equal(afterReset.status, 200);
+
+    const sameLength = await fetch(`${baseUrl}/admin-only`, { headers: { [ADMIN_KEY_HEADER]: 'super-secret-admix' } });
+    assert.equal(sameLength.status, 401, 'aynı uzunlukta yanlış anahtar reddedilmeli');
+  });
+  delete process.env.INTAKE_ADMIN_KEY;
+  __resetAdminAuthFailuresForTesting();
 }
 
 delete process.env.INTAKE_VOLUNTEERS_JSON;

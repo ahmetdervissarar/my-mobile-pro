@@ -1,0 +1,33 @@
+# RafSkoru backend — systemd hizmeti (gönüllü toplama sunucusu)
+# Kurulum: docs/sunucu-kurulum.md
+# Yer: /etc/systemd/system/rafskoru-backend.service
+[Unit]
+Description=RafSkoru backend (gönüllü toplama)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=rafskoru
+Group=rafskoru
+WorkingDirectory=/srv/rafskoru/apps/backend
+# .env: NODE_ENV=production, PORT=3001, INTAKE_ADMIN_KEY (yalnız bu dosyada; izinler 600)
+EnvironmentFile=/srv/rafskoru/apps/backend/.env
+# tsx bir geliştirme bağımlılığıdır; kurulumda "npm ci --include=dev" ile gelir.
+ExecStart=/usr/bin/node /srv/rafskoru/apps/backend/node_modules/tsx/dist/cli.mjs src/index.ts
+Restart=on-failure
+RestartSec=5
+
+# Sertleştirme: program yalnız kendi veri klasörüne yazabilir.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/rafskoru/apps/backend/data
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+
+[Install]
+WantedBy=multi-user.target

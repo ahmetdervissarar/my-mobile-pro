@@ -99,12 +99,19 @@ sunulur) + API (`/api/intake/*`, kod: `src/intake/`).
   Boşsa panel kapalı kalır, gönüllü akışı etkilenmez.
 - Gönüllü kod+anahtar çiftleri — **ortak bir anahtar değil, gönüllü
   başına ayrı anahtar** (tek kişinin erişimi diğerlerini etkilemeden
-  kapatılabilsin diye). İki yoldan biri:
-  1. `.env`'de `INTAKE_VOLUNTEERS_JSON={"MRS-01":"anahtar1","MRS-02":"anahtar2"}`
-  2. `apps/backend/data/intake/volunteers.json` dosyasını aynı formatta
-     elle oluştur (repoya girmez). Bu dosya **her istekte yeniden
+  kapatılabilsin diye). Önerilen yol:
+  1. **Yönetici paneli → "Gönüllüler" sekmesi**: gönüllü reyon(lar)ı
+     seçilerek eklenir; kod ve anahtar otomatik üretilir, anahtar bir kez
+     gösterilir. Kayıtlar `apps/backend/data/intake/volunteers.json`
+     dosyasına yazılır (repoya girmez). Bu dosya **her istekte yeniden
      okunur** — bir satırı silip kaydetmek, süreci yeniden başlatmadan
      o kişinin erişimini hemen kapatır.
+  2. Yalnız konteyner gibi dosya yazılamayan kurulumlar için:
+     `.env`'de `INTAKE_VOLUNTEERS_JSON={"MRS-01":"anahtar1"}`. Bu tanımlıysa
+     dosya yok sayılır ve **panelden gönüllü eklenemez** (409).
+- Yönetici anahtarına aynı adresten 15 dakikada 10 yanlış deneme
+  yapılırsa o adres pencere bitene kadar 429 alır.
+- Sunucu kurulumu: [`docs/sunucu-kurulum.md`](../../docs/sunucu-kurulum.md).
 
 Veri (fotoğraflar + SQLite veritabanı) `apps/backend/data/intake/`
 altında tutulur; bu dizin `.gitignore`'dadır, repoya asla girmez.

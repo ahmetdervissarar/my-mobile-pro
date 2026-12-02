@@ -1,0 +1,38 @@
+# RafSkoru — Caddy ters vekil (HTTPS sertifikasını Let's Encrypt'ten otomatik alır)
+# Kurulum: docs/sunucu-kurulum.md
+# Yer: /etc/caddy/Caddyfile
+#
+# Bu sunucu YALNIZ gönüllü toplama içindir: dışarıya yalnız gönüllü sayfası, yönetici
+# paneli ve /api/intake açılır. Fiyat, arama, sepet ve etiket onay uç noktaları bu
+# sunucuda dışarıya kapalıdır (mobil beta için ayrıca karar verilecek).
+gonullu.rafskoru.com.tr {
+	encode gzip
+
+	@intake path /intake /intake/* /api/intake/*
+	handle @intake {
+		# Caddy X-Forwarded-Proto: https başlığını kendisi ekler; backend üretimde bunu şart koşar.
+		reverse_proxy 127.0.0.1:3001
+	}
+
+	handle / {
+		redir /intake/ 302
+	}
+
+	handle {
+		respond "Bulunamadı" 404
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+
+	log {
+		output file /var/log/caddy/gonullu.log {
+			roll_size 10MiB
+			roll_keep 5
+		}
+	}
+}
