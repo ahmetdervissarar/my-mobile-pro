@@ -230,3 +230,5 @@ button.danger { background: var(--danger); color: #0a0a0a; margin-top: 12px; }
 .reject-box { margin-top: 24px; border-top: 1px solid var(--line); padding-top: 12px; }
 .reject-box summary { cursor: pointer; color: var(--danger); font-weight: 700; }
 .decision { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-top: 16px; }
+
+.muted { color: #6b6b6b; font-weight: 400; }

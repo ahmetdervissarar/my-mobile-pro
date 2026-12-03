@@ -97,12 +97,16 @@ sunulur) + API (`/api/intake/*`, kod: `src/intake/`).
 - Node >= 22.5.0 (yukarıya bkz.).
 - `INTAKE_ADMIN_KEY`: panel (yönetici) uç noktaları için tek anahtar.
   Boşsa panel kapalı kalır, gönüllü akışı etkilenmez.
-- Gönüllü kod+anahtar çiftleri — **ortak bir anahtar değil, gönüllü
-  başına ayrı anahtar** (tek kişinin erişimi diğerlerini etkilemeden
+- Gönüllü kod+şifre çiftleri — **ortak bir anahtar değil, gönüllü
+  başına ayrı şifre** (tek kişinin erişimi diğerlerini etkilemeden
   kapatılabilsin diye). Önerilen yol:
   1. **Yönetici paneli → "Gönüllüler" sekmesi**: gönüllü reyon(lar)ı
-     seçilerek eklenir; kod ve anahtar otomatik üretilir, anahtar bir kez
-     gösterilir. Kayıtlar `apps/backend/data/intake/volunteers.json`
+     seçilerek eklenir; kod ve geçici anahtar otomatik üretilir, anahtar
+     bir kez gösterilir. Gönüllü ilk girişte kendi şifresini belirler
+     ("Hesabım"); koordinatör "Şifre sıfırla" ile yeni geçici anahtar
+     verebilir. Dosyada şifreler yalnız scrypt özeti olarak durur (eski
+     düz metin anahtarlar ilk başarılı girişte özete çevrilir).
+     Kayıtlar `apps/backend/data/intake/volunteers.json`
      dosyasına yazılır (repoya girmez). Bu dosya **her istekte yeniden
      okunur** — bir satırı silip kaydetmek, süreci yeniden başlatmadan
      o kişinin erişimini hemen kapatır.

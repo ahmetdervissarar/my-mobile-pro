@@ -34,6 +34,8 @@ import {
   getSubmissionById,
   getTotalSubmissionCount,
   getVolunteerProgress,
+  getVolunteerSubmissions,
+  getVolunteerWeekCount,
   markSlotReceived,
 } from './db.js';
 import { evaluateBarcodeLookup, type IntakePhotoSlot } from './lookup.js';
@@ -41,14 +43,19 @@ import { savePhoto } from './photoStorage.js';
 import { validatePhotoUpload } from './photoValidation.js';
 import { createRateLimiter, keyByVolunteerOrIp } from './rateLimit.js';
 import {
+  changeVolunteerPassword,
   createVolunteer,
+  getVolunteerMustChange,
   getVolunteerReyonlar,
   InvalidReyonError,
   listVolunteers,
+  resetVolunteerPassword,
   updateVolunteerReyonlar,
   verifyVolunteer,
   VolunteerNotFoundError,
   VolunteersManagedByEnvError,
+  WeakPasswordError,
+  WrongPasswordError,
 } from './volunteers.js';
 
 const PHOTO_SLOTS: IntakePhotoSlot[] = ['front', 'ingredients', 'nutrition'];
@@ -58,11 +65,13 @@ const PHOTO_FILENAME_PATTERN = /^[0-9a-f-]+-(front|ingredients|nutrition)\.(jpg|
 export interface CreateIntakeRouterOptions {
   /** Yalnız testler için — production'da her zaman config.ts'in gerçek yolu kullanılır. */
   photosDir?: string;
+  /** Yalnız testler için — gerçek data/intake/volunteers.json yerine geçici dosya. */
+  volunteersFilePath?: string;
 }
 
 export function createIntakeRouter(options: CreateIntakeRouterOptions = {}): Router {
   const router = Router();
-  const volunteersFilePath = getIntakeVolunteersFilePath();
+  const volunteersFilePath = options.volunteersFilePath ?? getIntakeVolunteersFilePath();
   const photosDir = options.photosDir ?? getIntakePhotosDir();
   const volunteerAuth = requireVolunteerAuth({ volunteersFilePath });
 
@@ -95,12 +104,65 @@ export function createIntakeRouter(options: CreateIntakeRouterOptions = {}): Rou
       return;
     }
 
-    res.json({ ok: true, volunteerCode: code, reyonlar: getVolunteerReyonlar(volunteersFilePath, code) });
+    res.json({
+      ok: true,
+      volunteerCode: code,
+      reyonlar: getVolunteerReyonlar(volunteersFilePath, code),
+      mustChangePassword: getVolunteerMustChange(volunteersFilePath, code),
+    });
   });
 
   router.get('/auth/ping', volunteerAuth, (req, res) => {
     const code = req.intakeVolunteerCode!;
-    res.json({ ok: true, volunteerCode: code, reyonlar: getVolunteerReyonlar(volunteersFilePath, code) });
+    res.json({
+      ok: true,
+      volunteerCode: code,
+      reyonlar: getVolunteerReyonlar(volunteersFilePath, code),
+      mustChangePassword: getVolunteerMustChange(volunteersFilePath, code),
+    });
+  });
+
+  // ── Hesabım (gönüllünün kendisi) ─────────────────────────────────────────
+  // Şifre değiştirme: mevcut şifre gövdede ayrıca istenir; deneme sayısı IP başına sınırlı.
+  router.post('/account/password', authRateLimit, volunteerAuth, (req, res) => {
+    const code = req.intakeVolunteerCode!;
+    const current = typeof req.body?.currentPassword === 'string' ? req.body.currentPassword : '';
+    const next = typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
+    try {
+      changeVolunteerPassword(volunteersFilePath, code, current, next);
+      console.log(`[intake] gönüllü şifresini değiştirdi: ${code}`);
+      res.json({ ok: true });
+    } catch (err) {
+      if (err instanceof WrongPasswordError) {
+        res.status(401).json({ ok: false, error: 'wrong_current_password' });
+        return;
+      }
+      if (err instanceof WeakPasswordError) {
+        res.status(400).json({ ok: false, error: 'weak_password', reason: err.reason });
+        return;
+      }
+      if (!volunteerWriteError(err, res)) throw err;
+    }
+  });
+
+  // Gönüllünün yalnız KENDİ kayıtları; market/şehir/gönüllü kodu dönmez (gerek yok).
+  router.get('/account/submissions', volunteerAuth, (req, res) => {
+    const code = req.intakeVolunteerCode!;
+    const catalog = getCatalog();
+    const { today, total } = getVolunteerProgress(code);
+    const submissions = getVolunteerSubmissions(code, 100).map((submission) => {
+      const missingSlots = submission.requestedSlots.filter((slot) => !submission.receivedSlots.includes(slot));
+      return {
+        barcode: submission.barcode,
+        productName: catalog.byId.get(submission.barcode)?.name ?? null,
+        category: submission.category,
+        createdAt: submission.createdAt,
+        receivedSlots: submission.receivedSlots,
+        missingSlots,
+        state: submission.abandonedAt ? 'abandoned' : missingSlots.length === 0 ? 'complete' : 'missing_photos',
+      };
+    });
+    res.json({ ok: true, today, week: getVolunteerWeekCount(code), total, submissions });
   });
 
   router.get('/lookup', volunteerAuth, (req, res) => {
@@ -270,7 +332,7 @@ export function createIntakeRouter(options: CreateIntakeRouterOptions = {}): Rou
 
   // ── Gönüllü üyeliği (koordinatör) ────────────────────────────────────────
   // Anahtar yalnız oluşturma yanıtında bir kez döner; liste anahtar içermez.
-  const volunteerWriteError = (err: unknown, res: express.Response): boolean => {
+  function volunteerWriteError(err: unknown, res: express.Response): boolean {
     if (err instanceof VolunteersManagedByEnvError) {
       res.status(409).json({ ok: false, error: 'volunteers_managed_by_env' });
       return true;
@@ -284,7 +346,7 @@ export function createIntakeRouter(options: CreateIntakeRouterOptions = {}): Rou
       return true;
     }
     return false;
-  };
+  }
 
   router.get('/admin/volunteers', requireAdminAuth, (_req, res) => {
     res.json({ ok: true, volunteers: listVolunteers(volunteersFilePath) });
@@ -304,6 +366,17 @@ export function createIntakeRouter(options: CreateIntakeRouterOptions = {}): Rou
     try {
       const updated = updateVolunteerReyonlar(volunteersFilePath, String(req.params.code), req.body?.reyonlar);
       res.json({ ok: true, volunteer: updated });
+    } catch (err) {
+      if (!volunteerWriteError(err, res)) throw err;
+    }
+  });
+
+  // Şifre sıfırlama: yeni geçici anahtar yalnız bu yanıtta bir kez döner.
+  router.post('/admin/volunteers/:code/reset-password', requireAdminAuth, (req, res) => {
+    try {
+      const reset = resetVolunteerPassword(volunteersFilePath, String(req.params.code));
+      console.log(`[intake] gönüllü şifresi sıfırlandı: ${reset.code}`);
+      res.json({ ok: true, code: reset.code, key: reset.key });
     } catch (err) {
       if (!volunteerWriteError(err, res)) throw err;
     }

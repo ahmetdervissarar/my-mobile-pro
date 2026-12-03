@@ -3,9 +3,9 @@
  * apps/intake/admin/volunteers.js
  *
  * Koordinatör yeni gönüllü ekler (reyon seçerek) ve mevcut gönüllülerin
- * reyonlarını değiştirir. Erişim anahtarı yalnız eklendiği an bir kez
- * gösterilir; listede ve hiçbir log'da görünmez. Yönetici anahtarı yalnız
- * header ile gönderilir (app.js ile aynı kural).
+ * reyonlarını değiştirir. Geçici anahtar yalnız eklendiği / sıfırlandığı an
+ * bir kez gösterilir; listede ve hiçbir log'da görünmez. Gönüllü ilk girişte
+ * kendi şifresini belirler. Yönetici anahtarı yalnız header ile gönderilir.
  */
 (() => {
   'use strict';
@@ -93,8 +93,10 @@
       const row = document.createElement('tr');
       const reyonText = v.reyonlar.length ? v.reyonlar.map(labelFor).join(', ') : 'atanmamış';
       const added = v.olusturuldu ? new Date(v.olusturuldu).toLocaleDateString('tr-TR') : '—';
-      row.innerHTML = `<td>${escapeHtml(v.code)}</td><td class="reyon-cell">${escapeHtml(reyonText)}</td><td>${escapeHtml(added)}</td><td><button class="secondary" type="button">Düzenle</button></td>`;
-      row.querySelector('button').addEventListener('click', () => editRow(row, v));
+      const pwNote = v.mustChange ? '<br><small class="muted">şifresini henüz belirlemedi</small>' : '';
+      row.innerHTML = `<td>${escapeHtml(v.code)}${pwNote}</td><td class="reyon-cell">${escapeHtml(reyonText)}</td><td>${escapeHtml(added)}</td><td><button class="secondary" type="button" data-act="edit">Düzenle</button> <button class="secondary" type="button" data-act="reset">Şifre sıfırla</button></td>`;
+      row.querySelector('[data-act="edit"]').addEventListener('click', () => editRow(row, v));
+      row.querySelector('[data-act="reset"]').addEventListener('click', () => void resetPassword(v.code));
       tbody.appendChild(row);
     }
   }
@@ -130,6 +132,32 @@
     });
   }
 
+  async function resetPassword(code) {
+    showError('');
+    const ok = window.confirm(
+      `${code} için yeni geçici anahtar üretilsin mi? Eski şifresi hemen geçersiz olur; gönüllü yeni anahtarla girip kendi şifresini belirler.`,
+    );
+    if (!ok) return;
+    const result = el('newVolunteerResult');
+    result.hidden = true;
+    try {
+      const response = await adminFetch(`/volunteers/${encodeURIComponent(code)}/reset-password`, { method: 'POST' });
+      const body = await response.json();
+      if (!response.ok) {
+        showError(errorText(body.error));
+        return;
+      }
+      result.innerHTML = `
+        <p><strong>Şifre sıfırlandı.</strong> Yeni geçici anahtarı gönüllüye ilet; bir daha gösterilmeyecek.</p>
+        <p>Gönüllü kodu: <code>${escapeHtml(body.code)}</code></p>
+        <p>Geçici anahtar: <code>${escapeHtml(body.key)}</code></p>`;
+      result.hidden = false;
+      await loadVolunteers();
+    } catch {
+      showError('Bağlantı kurulamadı, tekrar deneyin.');
+    }
+  }
+
   async function createVolunteer() {
     showError('');
     const result = el('newVolunteerResult');
@@ -149,9 +177,9 @@
         return;
       }
       result.innerHTML = `
-        <p><strong>Gönüllü eklendi.</strong> Bu bilgileri gönüllüye ilet; anahtar bir daha gösterilmeyecek.</p>
+        <p><strong>Gönüllü eklendi.</strong> Bu bilgileri gönüllüye ilet; anahtar bir daha gösterilmeyecek. Gönüllü ilk girişte kendi şifresini belirleyecek.</p>
         <p>Gönüllü kodu: <code>${escapeHtml(body.code)}</code></p>
-        <p>Erişim anahtarı: <code>${escapeHtml(body.key)}</code></p>
+        <p>Geçici anahtar: <code>${escapeHtml(body.key)}</code></p>
         <p>Reyonlar: ${escapeHtml(reyonlar.map(labelFor).join(', '))}</p>`;
       result.hidden = false;
       await loadVolunteers();

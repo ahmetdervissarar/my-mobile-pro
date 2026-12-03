@@ -181,3 +181,20 @@ button.link { background: none; color: var(--pine); font-weight: 700; padding: 8
 .ack-row { display: flex; gap: 10px; align-items: flex-start; margin: 16px 0 4px; font-size: 14px; font-weight: 400; color: var(--ink); }
 .ack-row input[type="checkbox"] { width: 22px; min-height: 22px; height: 22px; margin: 0; flex: 0 0 auto; }
 .ack-row a { color: var(--pine); }
+
+/* Hesabım */
+.topbar-right { display: flex; align-items: center; gap: 10px; }
+.account-link { font-size: 14px; }
+.stat-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0 4px; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 6px; text-align: center; }
+.stat span { display: block; font-size: 22px; font-weight: 800; color: var(--pine); }
+.stat small { color: var(--muted); font-size: 12px; }
+.screen h3 { font-size: 15px; margin: 20px 0 6px; }
+.account-list { list-style: none; padding: 0; margin: 0 0 8px; }
+.account-list li { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; }
+.account-list .name { font-weight: 700; font-size: 14px; overflow-wrap: anywhere; }
+.account-list .meta { color: var(--muted); font-size: 12px; margin-top: 2px; }
+.state-tag { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; margin-top: 6px; }
+.state-tag.complete { background: #eaf5ef; color: var(--pine); }
+.state-tag.missing_photos { background: var(--warn-bg); color: var(--warn); }
+.state-tag.abandoned { background: #eee; color: var(--muted); }

@@ -6,12 +6,12 @@ her şey telefonunun tarayıcısında çalışıyor.
 
 ## Sana verilenler
 
-- **Gönüllü kodun** (ör. `MRS-01`)
-- **Erişim anahtarın**
+- **Gönüllü kodun** (ör. `RS-001`)
+- **Geçici anahtarın** (yalnız ilk giriş için; sonra kendi şifreni belirlersin)
 - **Sayfanın adresi:** `https://gonullu.rafskoru.com.tr/intake/`
   (sunucu açılınca geçerli olur; koordinatör ayrıca gönderir)
 
-İsim, e-posta ya da şifre girmene gerek yok — yalnızca kodun ve anahtarın
+İsim, telefon ya da e-posta girmene gerek yok — yalnızca kodun ve şifren
 yeterli.
 
 **Telefon fark etmez:** Barkod okuma Android'de ve iPhone'da çalışır.
@@ -40,10 +40,24 @@ yazısını görürsün); sonra normal kullanılır.
 
 ## 1. Giriş
 
-Sayfayı aç, gönüllü kodunu ve erişim anahtarını gir. "Bilgilendirme metnini
-ve çalışma kurallarını okudum" kutusunu işaretle (bağlantıya dokunarak metni
-okuyabilirsin), sonra "Giriş yap"a bas.
-Telefonun bunu hatırlar — bir daha girmen gerekmez.
+Sayfayı aç, gönüllü kodunu ve şifreni gir (ilk girişte geçici anahtarı).
+"Bilgilendirme metnini ve çalışma kurallarını okudum" kutusunu işaretle
+(bağlantıya dokunarak metni okuyabilirsin), sonra "Giriş yap"a bas.
+
+**İlk girişte** sayfa senden kendi şifreni belirlemeni ister: en az 8
+karakter, gönüllü kodunu içermesin, başka sitelerde kullandığın bir şifre
+olmasın. Telefonun bunu hatırlar — bir daha girmen gerekmez.
+
+## Hesabım
+
+Üstteki **"Hesabım"** bağlantısında:
+- bugün, son 7 gün ve toplam gönderdiğin ürün sayısı,
+- gönderdiğin ürünlerin listesi ("Tamamlandı" ya da hangi fotoğrafın eksik
+  olduğu),
+- **Şifremi değiştir** ve **Çıkış yap** düğmeleri var.
+
+Telefonu başkasıyla paylaşıyorsan işin bitince çıkış yap. Şifreni
+unutursan koordinatöre haber ver; sana yeni bir geçici anahtar verir.
 
 ## 2. Market ve şehir seç
 
@@ -115,8 +129,8 @@ bugün topladığın ürün sayısı ve tüm ekibin toplamı.
 
 ## Sorun mu yaşıyorsun?
 
-- **Giriş yapamıyorum:** Kod/anahtarını koordinatörle doğrula — yanlış
-  yazılmış olabilir.
+- **Giriş yapamıyorum / şifremi unuttum:** Koordinatöre haber ver; şifreni
+  sıfırlayıp yeni bir geçici anahtar verir.
 - **Kamera açılmıyor / barkod hep okunamıyor:** Tarayıcı izin isterse
   "İzin ver"e bas. Barkod yine okunmazsa "Barkodu elle gir"
   bağlantısından numarayı elle yaz.
@@ -133,8 +147,9 @@ sayfasındaki bağlantıda: `/intake/bilgilendirme.html`.
   tamamlamak için kullanılır.
 - Katılımın tamamen gönüllüdür — istediğin zaman, sebep göstermeden
   bırakabilirsin.
-- **İsim, e-posta ve şifre hiç istenmez** — yalnızca gönüllü kodun ve
-  erişim anahtarın kullanılır. Ama tamamen "veri toplanmaz" demek doğru
+- **İsim, telefon ve e-posta bu sistemde istenmez** — yalnızca gönüllü
+  kodun ve şifren kullanılır. Şifren sunucuda geri çözülemez biçimde
+  (özet olarak) saklanır; koordinatör de onu göremez. Ama tamamen "veri toplanmaz" demek doğru
   değil; sistemde şunlar kayıt altına alınır:
   - **Gönüllü kodun** ve her kaydın oluşturulma **zamanı**,
   - **Seçtiğin market zinciri ve şehir** (GPS konumun DEĞİL — kendi

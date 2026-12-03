@@ -9,20 +9,25 @@
  * verildiğinde dosyanın yok sayılması.
  */
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import {
   __resetVolunteersCacheForTesting,
+  changeVolunteerPassword,
   createVolunteer,
+  getVolunteerMustChange,
   getVolunteerReyonlar,
   InvalidReyonError,
   listVolunteers,
+  resetVolunteerPassword,
   updateVolunteerReyonlar,
   verifyVolunteer,
   VolunteerNotFoundError,
   VolunteersManagedByEnvError,
+  WeakPasswordError,
+  WrongPasswordError,
 } from './volunteers.js';
 
 const fixtureDir = mkdtempSync(join(tmpdir(), 'rafskoru-intake-volunteers-'));
@@ -121,6 +126,92 @@ function writeVolunteers(map: Record<string, string>): void {
 
   process.env.INTAKE_VOLUNTEERS_JSON = JSON.stringify({ 'ENV-01': 'env-key' });
   assert.throws(() => createVolunteer(volunteersPath, ['icecek']), VolunteersManagedByEnvError, 'env yönetiminde panelden ekleme yok');
+  delete process.env.INTAKE_VOLUNTEERS_JSON;
+}
+
+// ── Dosyada düz metin şifre kalmaz: eski anahtar ilk başarılı girişte özete çevrilir ─
+{
+  __resetVolunteersCacheForTesting();
+  writeVolunteers({ 'MRS-05': 'eski-duz-anahtar' });
+  assert.equal(verifyVolunteer(volunteersPath, 'MRS-05', 'yanlis'), false);
+  assert.ok(readFileSync(volunteersPath, 'utf8').includes('eski-duz-anahtar'), 'başarısız deneme dosyayı değiştirmemeli');
+  assert.equal(verifyVolunteer(volunteersPath, 'MRS-05', 'eski-duz-anahtar'), true);
+  const raw = readFileSync(volunteersPath, 'utf8');
+  assert.ok(!raw.includes('eski-duz-anahtar'), 'başarılı girişten sonra düz metin anahtar dosyada kalmamalı');
+  assert.ok(raw.includes('scrypt$'), 'özet yazılmalı');
+  __resetVolunteersCacheForTesting();
+  assert.equal(verifyVolunteer(volunteersPath, 'MRS-05', 'eski-duz-anahtar'), true, 'özetten doğrulama çalışmalı');
+  assert.equal(verifyVolunteer(volunteersPath, 'MRS-05', 'eski-duz-anahtaR'), false);
+  assert.equal(getVolunteerMustChange(volunteersPath, 'MRS-05'), false, 'eski gönüllüye zorunlu değişim konmaz');
+}
+
+// ── Eski sürümde panelden eklenmiş (düz metin) kayıt: dönüşümde şifre belirleme istenir ─
+{
+  __resetVolunteersCacheForTesting();
+  writeFileSync(
+    volunteersPath,
+    JSON.stringify({ 'RS-007': { key: 'eski-panel-anahtari', reyonlar: ['icecek'], olusturuldu: '2026-12-03T10:00:00.000Z' } }),
+  );
+  assert.equal(verifyVolunteer(volunteersPath, 'RS-007', 'eski-panel-anahtari'), true);
+  assert.equal(getVolunteerMustChange(volunteersPath, 'RS-007'), true, 'panelin verdiği eski anahtar geçici sayılmalı');
+  assert.ok(!readFileSync(volunteersPath, 'utf8').includes('eski-panel-anahtari'));
+}
+
+// ── Panelden eklenen gönüllü: geçici anahtar, dosyada yalnız özet, ilk girişte değişim zorunlu ─
+{
+  __resetVolunteersCacheForTesting();
+  writeFileSync(volunteersPath, '{}');
+  const created = createVolunteer(volunteersPath, ['atistirmalik']);
+  const raw = readFileSync(volunteersPath, 'utf8');
+  assert.ok(!raw.includes(created.key), 'geçici anahtar dosyaya düz metin yazılmamalı');
+  assert.equal(getVolunteerMustChange(volunteersPath, created.code), true);
+  assert.equal(listVolunteers(volunteersPath)[0].mustChange, true);
+  assert.ok(!JSON.stringify(listVolunteers(volunteersPath)).includes('scrypt'), 'liste özet içermemeli');
+
+  // Kurallar
+  const weak = (next: string) => {
+    try {
+      changeVolunteerPassword(volunteersPath, created.code, created.key, next);
+      return null;
+    } catch (err) {
+      return err instanceof WeakPasswordError ? err.reason : 'baska-hata';
+    }
+  };
+  assert.equal(weak('kisa1'), 'too_short');
+  assert.equal(weak(created.key), 'same_as_current');
+  assert.equal(weak(`rs-001-uzun-sifre`), 'contains_code');
+  assert.equal(weak('x'.repeat(129)), 'too_long');
+  assert.throws(
+    () => changeVolunteerPassword(volunteersPath, created.code, 'yanlis-gecici', 'Gecerli-Sifre-123'),
+    WrongPasswordError,
+    'mevcut şifre doğrulanmadan değişmemeli',
+  );
+  assert.equal(verifyVolunteer(volunteersPath, created.code, created.key), true, 'başarısız denemeler eski anahtarı bozmamalı');
+
+  // Başarılı değişim
+  changeVolunteerPassword(volunteersPath, created.code, created.key, 'Gecerli-Sifre-123');
+  assert.equal(getVolunteerMustChange(volunteersPath, created.code), false);
+  assert.equal(verifyVolunteer(volunteersPath, created.code, created.key), false, 'eski geçici anahtar hemen geçersiz olmalı');
+  assert.equal(verifyVolunteer(volunteersPath, created.code, 'Gecerli-Sifre-123'), true);
+  assert.ok(!readFileSync(volunteersPath, 'utf8').includes('Gecerli-Sifre-123'), 'yeni şifre düz metin yazılmamalı');
+
+  // Reyon güncellemesi şifreyi korur
+  updateVolunteerReyonlar(volunteersPath, created.code, ['icecek']);
+  assert.equal(verifyVolunteer(volunteersPath, created.code, 'Gecerli-Sifre-123'), true, 'reyon değişimi şifreyi korumalı');
+
+  // Koordinatör sıfırlaması
+  const reset = resetVolunteerPassword(volunteersPath, created.code);
+  assert.notEqual(reset.key, created.key);
+  assert.equal(verifyVolunteer(volunteersPath, created.code, 'Gecerli-Sifre-123'), false, 'sıfırlamadan sonra eski şifre geçersiz');
+  assert.equal(verifyVolunteer(volunteersPath, created.code, reset.key), true);
+  assert.equal(getVolunteerMustChange(volunteersPath, created.code), true, 'sıfırlama sonrası yeniden değişim zorunlu');
+  assert.deepEqual(getVolunteerReyonlar(volunteersPath, created.code), ['icecek'], 'sıfırlama reyonu korumalı');
+  assert.throws(() => resetVolunteerPassword(volunteersPath, 'RS-404'), VolunteerNotFoundError);
+
+  // Env yönetiminde şifre değiştirilemez
+  process.env.INTAKE_VOLUNTEERS_JSON = JSON.stringify({ 'ENV-01': 'env-key' });
+  assert.throws(() => changeVolunteerPassword(volunteersPath, 'ENV-01', 'env-key', 'Yeni-Sifre-999'), VolunteersManagedByEnvError);
+  assert.throws(() => resetVolunteerPassword(volunteersPath, 'ENV-01'), VolunteersManagedByEnvError);
   delete process.env.INTAKE_VOLUNTEERS_JSON;
 }
 

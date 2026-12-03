@@ -19,9 +19,9 @@ import {
   VOLUNTEER_CODE_HEADER,
   VOLUNTEER_KEY_HEADER,
 } from './auth.js';
-import { __resetIntakeDbForTesting } from './db.js';
+import { __resetIntakeDbForTesting, createSubmission, markSlotReceived } from './db.js';
 import { createIntakeRouter, createIntakeUnavailableRouter } from './routes.js';
-import { __resetVolunteersCacheForTesting } from './volunteers.js';
+import { __resetVolunteersCacheForTesting, createVolunteer } from './volunteers.js';
 
 const fixtureDir = mkdtempSync(join(tmpdir(), 'rafskoru-intake-routes-'));
 const volunteersPath = join(fixtureDir, 'volunteers.json');
@@ -134,7 +134,7 @@ async function withServer<T>(app: express.Express, run: (baseUrl: string) => Pro
       body: JSON.stringify({ code: 'MRS-01', key: 'key-1' }),
     });
     assert.equal(ok.status, 200);
-    assert.deepEqual(await ok.json(), { ok: true, volunteerCode: 'MRS-01', reyonlar: [] });
+    assert.deepEqual(await ok.json(), { ok: true, volunteerCode: 'MRS-01', reyonlar: [], mustChangePassword: false });
 
     const wrongKey = await fetch(`${baseUrl}/api/intake/auth/verify`, {
       method: 'POST',
@@ -682,6 +682,127 @@ async function withServer<T>(app: express.Express, run: (baseUrl: string) => Pro
   });
   delete process.env.INTAKE_ADMIN_KEY;
   __resetAdminAuthFailuresForTesting();
+}
+
+// ── Hesabım: ilk girişte şifre belirleme, kendi kayıtları, koordinatör sıfırlaması ──
+// Bu blok dosya tabanlı gönüllüyle çalışır (env kapalı); gerçek data/intake'e dokunmaz.
+{
+  const savedEnv = process.env.INTAKE_VOLUNTEERS_JSON;
+  delete process.env.INTAKE_VOLUNTEERS_JSON;
+  __resetVolunteersCacheForTesting();
+  const accountVolunteersPath = join(fixtureDir, 'account-volunteers.json');
+  writeFileSync(accountVolunteersPath, '{}');
+  const created = createVolunteer(accountVolunteersPath, ['atistirmalik']);
+
+  const app = express();
+  app.use(express.json());
+  app.use('/api/intake', createIntakeRouter({ photosDir: testPhotosDir, volunteersFilePath: accountVolunteersPath }));
+  process.env.INTAKE_ADMIN_KEY = 'super-secret-admin';
+  const json = { 'Content-Type': 'application/json' };
+  const as = (key: string) => ({ [VOLUNTEER_CODE_HEADER]: created.code, [VOLUNTEER_KEY_HEADER]: key });
+
+  // Bu gönüllünün iki kaydı + başka gönüllünün (MRS-01) kaydı veritabanında olsun.
+  const mine = createSubmission({
+    barcode: '8690504000099',
+    volunteerCode: created.code,
+    marketChain: 'bim',
+    marketChainOther: null,
+    city: 'istanbul',
+    category: 'atistirmalik',
+    status: 'new',
+    requestedSlots: ['front', 'ingredients'],
+    clientCreatedAt: new Date().toISOString(),
+  });
+  markSlotReceived(mine.id, 'front');
+
+  await withServer(app, async (baseUrl) => {
+    const verify = await fetch(`${baseUrl}/api/intake/auth/verify`, {
+      method: 'POST',
+      headers: json,
+      body: JSON.stringify({ code: created.code, key: created.key }),
+    });
+    assert.equal(verify.status, 200);
+    assert.equal((await verify.json()).mustChangePassword, true, 'geçici anahtarla girişte şifre belirleme istenmeli');
+
+    const wrongCurrent = await fetch(`${baseUrl}/api/intake/account/password`, {
+      method: 'POST',
+      headers: { ...json, ...as(created.key) },
+      body: JSON.stringify({ currentPassword: 'yanlis', newPassword: 'Yeni-Sifre-123' }),
+    });
+    assert.equal(wrongCurrent.status, 401);
+    assert.equal((await wrongCurrent.json()).error, 'wrong_current_password');
+
+    const weak = await fetch(`${baseUrl}/api/intake/account/password`, {
+      method: 'POST',
+      headers: { ...json, ...as(created.key) },
+      body: JSON.stringify({ currentPassword: created.key, newPassword: 'kisa' }),
+    });
+    assert.equal(weak.status, 400);
+    assert.deepEqual(await weak.json(), { ok: false, error: 'weak_password', reason: 'too_short' });
+
+    const noAuth = await fetch(`${baseUrl}/api/intake/account/password`, {
+      method: 'POST',
+      headers: json,
+      body: JSON.stringify({ currentPassword: created.key, newPassword: 'Yeni-Sifre-123' }),
+    });
+    assert.equal(noAuth.status, 401, 'kimliksiz şifre değiştirilemez');
+
+    const changed = await fetch(`${baseUrl}/api/intake/account/password`, {
+      method: 'POST',
+      headers: { ...json, ...as(created.key) },
+      body: JSON.stringify({ currentPassword: created.key, newPassword: 'Yeni-Sifre-123' }),
+    });
+    assert.equal(changed.status, 200);
+
+    const oldKeyPing = await fetch(`${baseUrl}/api/intake/auth/ping`, { headers: as(created.key) });
+    assert.equal(oldKeyPing.status, 401, 'eski geçici anahtar hemen geçersiz olmalı');
+    const newPing = await fetch(`${baseUrl}/api/intake/auth/ping`, { headers: as('Yeni-Sifre-123') });
+    assert.equal(newPing.status, 200);
+    assert.equal((await newPing.json()).mustChangePassword, false);
+
+    // Kendi kayıtları: yalnız bu gönüllünün kaydı; market/şehir/kod dönmez.
+    const list = await fetch(`${baseUrl}/api/intake/account/submissions`, { headers: as('Yeni-Sifre-123') });
+    assert.equal(list.status, 200);
+    const listText = await list.text();
+    const listBody = JSON.parse(listText);
+    assert.equal(listBody.total, 1);
+    assert.equal(listBody.submissions.length, 1);
+    assert.equal(listBody.submissions[0].barcode, '8690504000099');
+    assert.equal(listBody.submissions[0].state, 'missing_photos');
+    assert.deepEqual(listBody.submissions[0].missingSlots, ['ingredients']);
+    assert.ok(!listText.includes('istanbul') && !listText.includes('"bim"'), 'market/şehir dönmemeli');
+    assert.ok(!listText.includes('MRS-01'), 'başka gönüllünün kaydı görünmemeli');
+
+    const listNoAuth = await fetch(`${baseUrl}/api/intake/account/submissions`);
+    assert.equal(listNoAuth.status, 401);
+
+    // Koordinatör sıfırlaması
+    const resetNoAdmin = await fetch(`${baseUrl}/api/intake/admin/volunteers/${created.code}/reset-password`, {
+      method: 'POST',
+      headers: as('Yeni-Sifre-123'),
+    });
+    assert.equal(resetNoAdmin.status, 401, 'gönüllü kimliğiyle sıfırlama yapılamaz');
+    const reset = await fetch(`${baseUrl}/api/intake/admin/volunteers/${created.code}/reset-password`, {
+      method: 'POST',
+      headers: { [ADMIN_KEY_HEADER]: 'super-secret-admin' },
+    });
+    assert.equal(reset.status, 200);
+    const resetBody = await reset.json();
+    assert.equal(resetBody.code, created.code);
+    const afterReset = await fetch(`${baseUrl}/api/intake/auth/ping`, { headers: as('Yeni-Sifre-123') });
+    assert.equal(afterReset.status, 401, 'sıfırlamadan sonra eski şifre geçersiz');
+    const tempPing = await fetch(`${baseUrl}/api/intake/auth/ping`, { headers: as(resetBody.key) });
+    assert.equal((await tempPing.json()).mustChangePassword, true);
+
+    const resetMissing = await fetch(`${baseUrl}/api/intake/admin/volunteers/RS-404/reset-password`, {
+      method: 'POST',
+      headers: { [ADMIN_KEY_HEADER]: 'super-secret-admin' },
+    });
+    assert.equal(resetMissing.status, 404);
+  });
+  delete process.env.INTAKE_ADMIN_KEY;
+  if (savedEnv !== undefined) process.env.INTAKE_VOLUNTEERS_JSON = savedEnv;
+  __resetVolunteersCacheForTesting();
 }
 
 delete process.env.INTAKE_VOLUNTEERS_JSON;

@@ -40,6 +40,8 @@
     session: el('screen-session'),
     scan: el('screen-scan'),
     result: el('screen-result'),
+    password: el('screen-password'),
+    account: el('screen-account'),
   };
 
   function showScreen(name) {
@@ -58,6 +60,12 @@
     localStorage.setItem(STORAGE_KEY, key);
   }
 
+  function clearCredentials() {
+    localStorage.removeItem(STORAGE_CODE);
+    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(STORAGE_REYONLAR);
+  }
+
   // ── Atanmış reyonlar (koordinatör belirler; yalnız yönlendirme, engel değil) ──
   const STORAGE_REYONLAR = 'intake_volunteer_reyonlar';
 
@@ -74,15 +82,22 @@
     localStorage.setItem(STORAGE_REYONLAR, JSON.stringify(Array.isArray(reyonlar) ? reyonlar : []));
   }
 
-  /** Bağlantı varsa atanmış reyonları sunucudan tazeler; yoksa son bilineni kullanır. */
+  /**
+   * Bağlantı varsa atanmış reyonları sunucudan tazeler; yoksa son bilineni kullanır.
+   * Dönüş: 'must_change' (geçici anahtarla giriliyor), 'invalid' (şifre değişmiş/sıfırlanmış),
+   * 'ok' ya da 'offline'.
+   */
   async function refreshAssignedReyonlar() {
     try {
       const response = await apiFetch('/auth/ping');
-      if (!response.ok) return;
+      if (response.status === 401) return 'invalid';
+      if (!response.ok) return 'offline';
       const body = await response.json();
       saveAssignedReyonlar(body.reyonlar);
+      return body.mustChangePassword ? 'must_change' : 'ok';
     } catch {
       // Çevrimdışı: kayıtlı liste kullanılır.
+      return 'offline';
     }
   }
 
@@ -461,11 +476,18 @@
         }
 
         saveCredentials(code, key);
+        let mustChange = false;
         try {
           const body = await response.json();
           saveAssignedReyonlar(body.reyonlar);
+          mustChange = body.mustChangePassword === true;
         } catch {
           saveAssignedReyonlar([]);
+        }
+        el('loginKey').value = '';
+        if (mustChange) {
+          openPasswordScreen(true);
+          return;
         }
         await proceedAfterLogin();
       } catch {
@@ -476,8 +498,23 @@
   }
 
   async function proceedAfterLogin() {
+    el('accountBtn').hidden = false;
     void refreshProgress();
-    void refreshAssignedReyonlar();
+    const state = await refreshAssignedReyonlar();
+    if (state === 'invalid') {
+      // Şifre başka yerde değiştirilmiş ya da koordinatör sıfırlamış.
+      clearCredentials();
+      el('accountBtn').hidden = true;
+      showScreen('login');
+      const errorEl = el('loginError');
+      errorEl.textContent = 'Şifren değişmiş görünüyor; yeniden giriş yap.';
+      errorEl.hidden = false;
+      return;
+    }
+    if (state === 'must_change') {
+      openPasswordScreen(true);
+      return;
+    }
     const session = getSession();
     if (session.chain && session.city) {
       showScreen('scan');
@@ -835,12 +872,181 @@
     el('categorySelect').addEventListener('change', () => applyAssignedReyon(false));
   }
 
+  // ── Ekran: Şifre belirleme / değiştirme ─────────────────────────────────
+  let passwordForced = false;
+
+  const WEAK_PASSWORD_MESSAGES = {
+    too_short: 'Şifre en az 8 karakter olmalı.',
+    too_long: 'Şifre çok uzun (en fazla 128 karakter).',
+    same_as_current: 'Yeni şifre mevcut şifreyle aynı olamaz.',
+    contains_code: 'Şifre gönüllü kodunu içermemeli.',
+  };
+
+  function openPasswordScreen(forced) {
+    passwordForced = forced;
+    el('passwordTitle').textContent = forced ? 'Kendi şifreni belirle' : 'Şifremi değiştir';
+    el('passwordIntro').hidden = !forced;
+    el('currentPasswordWrap').hidden = forced;
+    el('passwordBackBtn').hidden = forced;
+    el('accountBtn').hidden = forced;
+    for (const id of ['currentPassword', 'newPassword', 'newPasswordRepeat']) el(id).value = '';
+    el('passwordError').hidden = true;
+    showScreen('password');
+  }
+
+  function bindPasswordScreen() {
+    el('passwordBackBtn').addEventListener('click', () => void openAccount());
+    el('passwordSubmit').addEventListener('click', async () => {
+      const errorEl = el('passwordError');
+      errorEl.hidden = true;
+      const { code, key } = getSavedCredentials();
+      // Zorunlu ilk değişimde mevcut şifre, girişte yazılan geçici anahtardır.
+      const current = passwordForced ? key : el('currentPassword').value;
+      const next = el('newPassword').value;
+      const repeat = el('newPasswordRepeat').value;
+
+      const fail = (message) => {
+        errorEl.textContent = message;
+        errorEl.hidden = false;
+      };
+      if (!passwordForced && !current) return fail('Mevcut şifreni yaz.');
+      if (next !== repeat) return fail('Yeni şifreler birbirini tutmuyor.');
+      if (next.length < 8) return fail(WEAK_PASSWORD_MESSAGES.too_short);
+      if (next.toLocaleLowerCase('tr-TR').includes(code.toLocaleLowerCase('tr-TR'))) return fail(WEAK_PASSWORD_MESSAGES.contains_code);
+
+      try {
+        const response = await apiFetch('/account/password', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ currentPassword: current, newPassword: next }),
+        });
+        if (response.ok) {
+          saveCredentials(code, next);
+          for (const id of ['currentPassword', 'newPassword', 'newPasswordRepeat']) el(id).value = '';
+          if (passwordForced) {
+            passwordForced = false;
+            await proceedAfterLogin();
+          } else {
+            await openAccount('Şifren değiştirildi.');
+          }
+          return;
+        }
+        const body = await response.json().catch(() => ({}));
+        if (body.error === 'weak_password') return fail(WEAK_PASSWORD_MESSAGES[body.reason] || 'Şifre kurala uymuyor.');
+        if (body.error === 'wrong_current_password') return fail('Mevcut şifre hatalı.');
+        if (response.status === 429) return fail('Çok fazla deneme yapıldı; bir dakika sonra tekrar dene.');
+        if (response.status === 401) return fail('Oturumun geçersiz; çıkış yapıp yeniden gir.');
+        fail('Şifre kaydedilemedi, tekrar dene.');
+      } catch {
+        fail('Bağlantı kurulamadı. Şifre değiştirmek için internet gerekli.');
+      }
+    });
+  }
+
+  // ── Ekran: Hesabım ────────────────────────────────────────────────────
+  const STATE_LABELS = { complete: 'Tamamlandı', missing_photos: 'Eksik fotoğraf', abandoned: 'Yeniden açıldı' };
+
+  function formatDateTime(iso) {
+    try {
+      return new Date(iso).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    } catch {
+      return iso;
+    }
+  }
+
+  async function openAccount(notice) {
+    const { code } = getSavedCredentials();
+    el('accountCode').textContent = code;
+    const reyonlar = getAssignedReyonlar();
+    el('accountReyon').textContent = reyonlar.length ? `Reyon: ${reyonlar.map(reyonLabel).join(', ')}` : 'Reyon atanmamış';
+    for (const id of ['statToday', 'statWeek', 'statTotal']) el(id).textContent = '–';
+    const list = el('accountList');
+    list.textContent = '';
+    const info = el('accountListInfo');
+    info.textContent = notice || 'Yükleniyor…';
+    showScreen('account');
+
+    try {
+      const response = await apiFetch('/account/submissions');
+      if (!response.ok) {
+        info.textContent = response.status === 401 ? 'Oturumun geçersiz; çıkış yapıp yeniden gir.' : 'Liste alınamadı.';
+        return;
+      }
+      const body = await response.json();
+      el('statToday').textContent = String(body.today);
+      el('statWeek').textContent = String(body.week);
+      el('statTotal').textContent = String(body.total);
+      const pending = (await queueGetAll()).length;
+      const pendingNote = pending ? ` Telefonda gönderilmeyi bekleyen ${pending} ürün var; bağlantı gelince eklenecek.` : '';
+      info.textContent =
+        (notice ? `${notice} ` : '') +
+        (body.submissions.length ? `Son ${body.submissions.length} kayıt.` : 'Henüz gönderdiğin ürün yok.') +
+        pendingNote;
+      for (const item of body.submissions) {
+        const li = document.createElement('li');
+        const name = document.createElement('div');
+        name.className = 'name';
+        name.textContent = item.productName || 'Adı bilinmeyen ürün';
+        const meta = document.createElement('div');
+        meta.className = 'meta';
+        meta.textContent = `${formatBarcodeForDisplay(item.barcode)} · ${formatDateTime(item.createdAt)} · ${reyonLabel(item.category)}`;
+        const tag = document.createElement('span');
+        tag.className = `state-tag ${item.state}`;
+        tag.textContent =
+          item.state === 'missing_photos'
+            ? `${STATE_LABELS.missing_photos}: ${item.missingSlots.map((slot) => SLOT_LABELS[slot] || slot).join(', ')}`
+            : STATE_LABELS[item.state] || item.state;
+        li.append(name, meta, tag);
+        list.append(li);
+      }
+    } catch {
+      info.textContent = 'Bağlantı yok; liste bağlantı gelince görünür.';
+    }
+  }
+
+  async function logout() {
+    const pending = (await queueGetAll()).length;
+    if (pending > 0) {
+      const ok = window.confirm(
+        `Telefonda henüz gönderilmemiş ${pending} ürün var. Çıkış yaparsan bunlar gönderilemez. Yine de çıkılsın mı?`,
+      );
+      if (!ok) return;
+    }
+    clearCredentials();
+    clearSession();
+    el('accountBtn').hidden = true;
+    el('progressBadge').hidden = true;
+    el('loginCode').value = '';
+    el('loginKey').value = '';
+    el('loginAck').checked = false;
+    el('loginError').hidden = true;
+    showScreen('login');
+  }
+
+  function bindAccountScreen() {
+    el('accountBtn').addEventListener('click', () => void openAccount());
+    el('accountBackBtn').addEventListener('click', async () => {
+      const session = getSession();
+      if (session.chain && session.city) {
+        renderSessionInfo();
+        showScreen('scan');
+      } else {
+        await initSessionScreen();
+        showScreen('session');
+      }
+    });
+    el('changePasswordBtn').addEventListener('click', () => openPasswordScreen(false));
+    el('logoutBtn').addEventListener('click', () => void logout());
+  }
+
   // ── Başlangıç ─────────────────────────────────────────────────────────
   async function init() {
     initLoginScreen();
     bindSessionScreen();
     bindScanScreen();
     bindResultScreen();
+    bindPasswordScreen();
+    bindAccountScreen();
 
     const meta = await loadMeta();
     fillSelect(el('categorySelect'), meta.categories);

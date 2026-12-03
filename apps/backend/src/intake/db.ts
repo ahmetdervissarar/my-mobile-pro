@@ -379,6 +379,27 @@ export function getVolunteerProgress(volunteerCode: string): { today: number; to
   return { today, total };
 }
 
+/**
+ * Gönüllünün kendi kayıtları ("Hesabım"): en yeniden en eskiye, en fazla `limit`.
+ * Başka gönüllünün kaydı ASLA dönmez (sorgu volunteer_code ile sınırlı).
+ */
+export function getVolunteerSubmissions(volunteerCode: string, limit: number): IntakeSubmissionRow[] {
+  const rows = requireDb()
+    .prepare('SELECT * FROM submissions WHERE volunteer_code = ? ORDER BY created_at DESC LIMIT ?')
+    .all(volunteerCode, limit);
+  return (rows as Record<string, unknown>[]).map(rowToSubmission);
+}
+
+/** Gönüllünün son 7 gündeki (şu andan geriye) kayıt sayısı. */
+export function getVolunteerWeekCount(volunteerCode: string): number {
+  const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+  return (
+    requireDb()
+      .prepare('SELECT COUNT(*) as c FROM submissions WHERE volunteer_code = ? AND created_at >= ?')
+      .get(volunteerCode, since) as { c: number }
+  ).c;
+}
+
 /** Tüm gönüllülerin toplamı — progress ekranındaki "toplam: N" için (bkz. gönüllü akışı madde 7). */
 export function getTotalSubmissionCount(): number {
   return (requireDb().prepare('SELECT COUNT(*) as c FROM submissions').get() as { c: number }).c;

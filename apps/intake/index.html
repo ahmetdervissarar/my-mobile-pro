@@ -9,17 +9,20 @@
 <body>
   <header class="topbar">
     <h1>RafSkoru — Ürün Toplama</h1>
-    <div id="progressBadge" class="progress-badge" hidden></div>
+    <div class="topbar-right">
+      <div id="progressBadge" class="progress-badge" hidden></div>
+      <button id="accountBtn" class="link account-link" hidden>Hesabım</button>
+    </div>
   </header>
 
   <main id="app">
     <!-- 1) Kod girişi -->
     <section id="screen-login" class="screen">
       <h2>Giriş</h2>
-      <p class="hint">Gönüllü kodun ve erişim anahtarınla giriş yap. İsim, e-posta veya şifre istenmez.</p>
+      <p class="hint">Gönüllü kodun ve şifrenle giriş yap. İlk girişte koordinatörün verdiği geçici anahtarı yaz; ardından kendi şifreni belirleyeceksin. İsim, telefon veya e-posta istenmez.</p>
       <label for="loginCode">Gönüllü kodu</label>
       <input id="loginCode" type="text" autocomplete="off" placeholder="ör. MRS-01" />
-      <label for="loginKey">Erişim anahtarı</label>
+      <label for="loginKey">Şifre (ilk girişte geçici anahtar)</label>
       <input id="loginKey" type="password" autocomplete="off" />
       <label class="ack-row" for="loginAck">
         <input id="loginAck" type="checkbox" />
@@ -109,6 +112,44 @@
         <p id="submitError" class="error" hidden></p>
         <p id="submitSuccess" class="success" hidden></p>
       </div>
+    </section>
+    <!-- 5) Şifre belirleme / değiştirme -->
+    <section id="screen-password" class="screen" hidden>
+      <button id="passwordBackBtn" class="link" hidden>‹ Hesabım</button>
+      <h2 id="passwordTitle">Kendi şifreni belirle</h2>
+      <p id="passwordIntro" class="hint">Koordinatörün verdiği geçici anahtarla girdin. Devam etmeden önce yalnız senin bildiğin bir şifre belirle.</p>
+      <div id="currentPasswordWrap" hidden>
+        <label for="currentPassword">Mevcut şifre</label>
+        <input id="currentPassword" type="password" autocomplete="current-password" />
+      </div>
+      <label for="newPassword">Yeni şifre</label>
+      <input id="newPassword" type="password" autocomplete="new-password" />
+      <label for="newPasswordRepeat">Yeni şifre (tekrar)</label>
+      <input id="newPasswordRepeat" type="password" autocomplete="new-password" />
+      <p class="hint">En az 8 karakter. Gönüllü kodunu içermesin; başka sitelerde kullandığın bir şifreyi seçme.</p>
+      <button id="passwordSubmit" class="primary">Şifreyi kaydet</button>
+      <p id="passwordError" class="error" hidden></p>
+    </section>
+
+    <!-- 6) Hesabım -->
+    <section id="screen-account" class="screen" hidden>
+      <button id="accountBackBtn" class="link">‹ Toplamaya dön</button>
+      <h2>Hesabım</h2>
+      <p class="hint"><strong id="accountCode"></strong> · <span id="accountReyon"></span></p>
+
+      <div class="stat-row">
+        <div class="stat"><span id="statToday">–</span><small>bugün</small></div>
+        <div class="stat"><span id="statWeek">–</span><small>son 7 gün</small></div>
+        <div class="stat"><span id="statTotal">–</span><small>toplam</small></div>
+      </div>
+
+      <h3>Gönderdiğim ürünler</h3>
+      <p id="accountListInfo" class="hint"></p>
+      <ul id="accountList" class="account-list"></ul>
+
+      <button id="changePasswordBtn" class="secondary">Şifremi değiştir</button>
+      <button id="logoutBtn" class="secondary">Çıkış yap</button>
+      <p class="hint">Telefonu başkasıyla paylaşıyorsan işin bitince çıkış yap.</p>
     </section>
   </main>
 
