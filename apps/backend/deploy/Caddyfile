@@ -34,6 +34,8 @@ gonullu.rafskoru.com.tr {
 		output file /var/log/caddy/gonullu.log {
 			roll_size 10MiB
 			roll_keep 5
+			# Bilgilendirme metni: bağlantı kayıtları en fazla 6 ay (burada 90 gün).
+			roll_keep_for 2160h
 		}
 	}
 }

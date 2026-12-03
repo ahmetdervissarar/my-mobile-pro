@@ -128,6 +128,11 @@ yalnız bilgisayarda doğrulanmış ve partiye aktarılmış fotoğrafları sile
 - Sunucu Türkiye'de; gönüllü verisi yurt dışına aktarılmaz.
 - Sunucunun adres sorguları (DNS) Quad9/Cloudflare çözücülerine gider; bunlar yalnız sunucunun
   bağlandığı alan adlarını içerir (ubuntu, nodesource, letsencrypt), gönüllü verisi içermez.
-- Caddy erişim günlüğü IP adresi içerir; 10 MB × 5 dosyayla sınırlı tutulur (yaklaşık
-  saklama süresi trafiğe bağlı). Süre hukuk incelemesinde netleşecek.
+- Bilgilendirme metni (2026-12-03): gönüllü kişisel verileri gönüllülük bitiminden sonra en fazla
+  6 ay saklanır. Buna uygun olarak Caddy erişim günlüğü (IP içerir) 10 MB × 5 dosya ve en fazla 90 gün
+  (`roll_keep_for 2160h`), sistem günlüğü (`/etc/systemd/journald.conf.d/rafskoru.conf`,
+  `MaxRetentionSec=90day`) en fazla 90 gün tutulur. Gönüllü kayıtları (`intake.db`) ve bilgisayardaki
+  kopyalar için 6 aylık silme/anonimleştirme adımı ayrıca yapılmalıdır.
+- Veri sorumlusu metinde "RafSkoru proje sahibi" olarak yazılıdır (tüzel kişilik yok); hukukçu
+  incelemesi henüz yapılmadı.
 - Uygulama günlüklerinde gönüllü anahtarı ve yönetici anahtarı asla yazılmaz.

@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>RafSkoru Gönüllü Kılavuzu</title>
+<!-- PDF: msedge --headless --print-to-pdf (bkz. docs/gonullu-kilavuzu.pdf). Kaynak: docs/intake-volunteer-guide.md -->
+<style>
+  @page { size: A4; margin: 0; }
+  :root {
+    --pine: #1f6b4c; --pine-dark: #154a35; --pine-soft: #eaf5ef; --ink: #1b1b1b; --muted: #5f6368;
+    --line: #d8e3dd; --warn: #8a5a00; --warn-bg: #fff4d8; --no: #b3261e; --no-bg: #fdecea; --grey-bg: #f1f3f2;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body { font-family: "Segoe UI", Roboto, Arial, sans-serif; color: var(--ink); font-size: 10.5pt; line-height: 1.42;
+         -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .page { width: 210mm; height: 297mm; padding: 13mm 14mm 11mm; position: relative; overflow: hidden; page-break-after: always; }
+  .page:last-child { page-break-after: auto; }
+
+  .hero { background: linear-gradient(135deg, var(--pine) 0%, var(--pine-dark) 100%); color: #fff; border-radius: 14px;
+          padding: 16px 20px 18px; display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; }
+  .hero .brand { font-size: 11pt; letter-spacing: .08em; text-transform: uppercase; opacity: .85; font-weight: 700; }
+  .hero h1 { margin: 4px 0 2px; font-size: 25pt; line-height: 1.1; }
+  .hero p { margin: 0; opacity: .92; font-size: 11pt; }
+  .hero .tag { background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.35); border-radius: 999px;
+               padding: 5px 12px; font-size: 9.5pt; white-space: nowrap; font-weight: 600; }
+
+  .address { margin: 12px 0 0; border: 2px solid var(--pine); border-radius: 12px; padding: 12px 16px;
+             display: flex; align-items: center; gap: 14px; background: #fff; }
+  .address .icon { width: 42px; height: 42px; border-radius: 50%; background: var(--pine-soft); color: var(--pine);
+                   display: flex; align-items: center; justify-content: center; font-size: 20pt; flex: 0 0 auto; }
+  .address .label { font-size: 9pt; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; font-weight: 700; }
+  .address .url { font-size: 19pt; font-weight: 800; color: var(--pine-dark); letter-spacing: .01em; }
+  .address .hint { font-size: 9.5pt; color: var(--muted); }
+
+  h2 { font-size: 13pt; margin: 16px 0 8px; color: var(--pine-dark); display: flex; align-items: center; gap: 8px; }
+  h2::before { content: ""; width: 5px; height: 16px; border-radius: 3px; background: var(--pine); display: inline-block; }
+
+  .given { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .given div { background: var(--grey-bg); border-radius: 10px; padding: 10px 12px; }
+  .given b { display: block; font-size: 10.5pt; }
+  .given small { color: var(--muted); font-size: 9pt; }
+  .given .ex { font-family: Consolas, monospace; background: #fff; border: 1px solid var(--line); border-radius: 6px;
+               padding: 1px 6px; font-size: 9.5pt; }
+
+  .steps { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .step { border: 1px solid var(--line); border-radius: 12px; padding: 11px 12px 11px 52px; position: relative; background: #fff; min-height: 92px; }
+  .step .n { position: absolute; left: 12px; top: 11px; width: 30px; height: 30px; border-radius: 50%; background: var(--pine);
+             color: #fff; font-weight: 800; display: flex; align-items: center; justify-content: center; font-size: 12pt; }
+  .step h3 { margin: 0 0 3px; font-size: 11pt; }
+  .step p { margin: 0; font-size: 9.6pt; color: #333; }
+  .btn { display: inline-block; background: var(--pine); color: #fff; border-radius: 6px; padding: 0 7px; font-size: 8.8pt; font-weight: 700; white-space: nowrap; }
+
+  .first { background: var(--pine-soft); border-radius: 12px; padding: 11px 14px; display: flex; gap: 12px; align-items: flex-start; }
+  .first .big { font-size: 20pt; line-height: 1; }
+  .first p { margin: 0; }
+
+  .slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 4px; }
+  .slot { border: 1px dashed var(--pine); border-radius: 10px; padding: 9px 10px; text-align: center; background: #fff; }
+  .slot .e { font-size: 18pt; }
+  .slot b { display: block; font-size: 10pt; }
+  .slot small { color: var(--muted); font-size: 8.8pt; }
+
+  table.msg { width: 100%; border-collapse: separate; border-spacing: 0 5px; }
+  table.msg td { padding: 7px 10px; vertical-align: top; font-size: 9.8pt; }
+  table.msg td:first-child { width: 47%; border-radius: 8px 0 0 8px; font-weight: 700; }
+  table.msg td:last-child { border-radius: 0 8px 8px 0; }
+  tr.skip td { background: var(--grey-bg); }
+  tr.shoot td { background: var(--pine-soft); }
+  tr.care td { background: var(--warn-bg); }
+  .pill { display: inline-block; font-size: 8.5pt; font-weight: 800; border-radius: 999px; padding: 1px 8px; margin-right: 4px; }
+  .pill.skip { background: #dfe3e1; color: #444; }
+  .pill.shoot { background: var(--pine); color: #fff; }
+  .pill.care { background: var(--warn); color: #fff; }
+
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .box { border-radius: 12px; padding: 10px 14px; }
+  .box h4 { margin: 0 0 6px; font-size: 10.8pt; }
+  .box ul { margin: 0; padding-left: 0; list-style: none; }
+  .box li { padding-left: 22px; position: relative; margin-bottom: 4px; font-size: 9.6pt; }
+  .do { background: var(--pine-soft); }
+  .do li::before { content: "✓"; position: absolute; left: 2px; color: var(--pine); font-weight: 900; }
+  .dont { background: var(--no-bg); }
+  .dont li::before { content: "✕"; position: absolute; left: 3px; color: var(--no); font-weight: 900; }
+  .tips li::before { content: "●"; position: absolute; left: 5px; color: var(--pine); font-size: 8pt; top: 2px; }
+  .tips { background: var(--grey-bg); }
+
+  .faq { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; }
+  .faq div { font-size: 9.6pt; }
+  .faq b { display: block; color: var(--pine-dark); }
+
+  .notice { position: absolute; left: 14mm; right: 14mm; bottom: 10mm; border-top: 2px solid var(--pine);
+            padding-top: 8px; font-size: 8.8pt; color: var(--muted); display: flex; justify-content: space-between; gap: 16px; }
+  .notice b { color: var(--ink); }
+  .notice .contact { text-align: right; white-space: nowrap; }
+  .pageno { position: absolute; right: 14mm; top: 6mm; font-size: 8pt; color: #9aa; }
+</style>
+</head>
+<body>
+
+<!-- ───────────── SAYFA 1 ───────────── -->
+<section class="page">
+  <div class="pageno">1 / 2</div>
+  <div class="hero">
+    <div>
+      <div class="brand">RafSkoru</div>
+      <h1>Gönüllü Kılavuzu</h1>
+      <p>Marketteki paketli gıdaların etiket fotoğraflarını topluyoruz.</p>
+    </div>
+    <div class="tag">Uygulama kurmak gerekmez</div>
+  </div>
+
+  <div class="address">
+    <div class="icon">🌐</div>
+    <div>
+      <div class="label">Sayfanın adresi</div>
+      <div class="url">gonullu.rafskoru.com.tr</div>
+      <div class="hint">Telefonunun tarayıcısına (Chrome, Safari) yaz. Android ve iPhone'da çalışır. Ana ekrana ekleyebilirsin.</div>
+    </div>
+  </div>
+
+  <h2>Koordinatör sana şunları verecek</h2>
+  <div class="given">
+    <div><b>Gönüllü kodun</b><small>Örnek: <span class="ex">RS-001</span></small></div>
+    <div><b>Geçici anahtar</b><small>Yalnız ilk giriş için. Kimseyle paylaşma.</small></div>
+    <div><b>Reyonun</b><small>Örnek: Atıştırmalık. Ekranda da yazar.</small></div>
+  </div>
+
+  <h2>İlk giriş</h2>
+  <div class="first">
+    <div class="big">🔑</div>
+    <p>Kodunu ve geçici anahtarını yaz, <b>"Bilgilendirme metnini ve çalışma kurallarını okudum"</b> kutusunu işaretle,
+      <span class="btn">Giriş yap</span>'a bas. Sayfa senden <b>kendi şifreni</b> belirlemeni ister: en az 8 karakter,
+      kodunu içermesin, başka yerde kullandığın bir şifre olmasın. Telefonun seni hatırlar; bir daha girmen gerekmez.</p>
+  </div>
+
+  <h2>Markette toplama: 4 adım</h2>
+  <div class="steps">
+    <div class="step"><div class="n">1</div><h3>Market ve şehri seç</h3>
+      <p>Bir kez seçersin, değiştirene kadar sabit kalır. Zincir listede yoksa <b>"Yerel market"</b> seç ve marketin adını yaz.</p></div>
+    <div class="step"><div class="n">2</div><h3>Barkodu çek</h3>
+      <p><span class="btn">Barkodu çek</span>'e bas, barkodu düz ve yakından çek. Ekrandaki numara paketteki ile aynıysa <b>Evet</b>.
+        Okunmazsa <b>"Barkodu elle gir"</b>.</p></div>
+    <div class="step"><div class="n">3</div><h3>Mesaja göre devam et</h3>
+      <p>Bazı ürünler için fotoğraf <b>gerekmez</b>; doğrudan sonrakine geç. Fotoğraf gerekiyorsa ekran tam olarak hangilerini istediğini söyler (2. sayfa).</p></div>
+    <div class="step"><div class="n">4</div><h3>Fotoğrafları çek, gönder</h3>
+      <p>İstenen her yüz için <span class="btn">Fotoğraf çek</span>, sonra <span class="btn">Gönder</span>. İnternet zayıfsa
+        "Beklemede" yazar; bağlantı gelince kendiliğinden gönderilir.</p></div>
+  </div>
+
+  <h2>Yeni bir üründe istenen 3 fotoğraf</h2>
+  <div class="slots">
+    <div class="slot"><div class="e">📦</div><b>Ön yüz</b><small>Marka ve ürün adı okunsun</small></div>
+    <div class="slot"><div class="e">📝</div><b>İçindekiler</b><small>Listenin başı, sonu ve "içerebilir" cümlesi aynı karede</small></div>
+    <div class="slot"><div class="e">📊</div><b>Besin tablosu</b><small>Bütün satırlar ve sayılar net</small></div>
+  </div>
+
+  <div class="notice">
+    <div><b>Bu bir proje çalışmasıdır.</b> Katılım gönüllüdür, ücret ödenmez; istediğin zaman bırakabilirsin.
+      RafSkoru hiçbir market zinciri, üretici ya da resmî kurum adına çalışmaz.</div>
+    <div class="contact">rafskoru.iletisim@gmail.com</div>
+  </div>
+</section>
+
+<!-- ───────────── SAYFA 2 ───────────── -->
+<section class="page">
+  <div class="pageno">2 / 2</div>
+
+  <h2 style="margin-top:0">Ekranda ne yazarsa ne yapmalı?</h2>
+  <table class="msg">
+    <tr class="skip"><td><span class="pill skip">GEÇ</span> "Bu barkod zaten toplandı"</td><td>Fotoğraf gerekmez, sıradaki ürüne geç.</td></tr>
+    <tr class="skip"><td><span class="pill skip">GEÇ</span> "Katalogda var, verisi tam"</td><td>Fotoğraf gerekmez, sıradaki ürüne geç.</td></tr>
+    <tr class="skip"><td><span class="pill skip">GEÇ</span> "Etiketi okundu, onay bekliyor"</td><td>Fotoğraf gerekmez, sıradaki ürüne geç.</td></tr>
+    <tr class="shoot"><td><span class="pill shoot">ÇEK</span> "Yeni ürün"</td><td>3 fotoğraf: ön yüz, içindekiler, besin tablosu.</td></tr>
+    <tr class="shoot"><td><span class="pill shoot">ÇEK</span> "Katalogda var ama eksik"</td><td>Yalnız ekranın istediği fotoğrafları çek.</td></tr>
+    <tr class="care"><td><span class="pill care">DİKKAT</span> "Teyit gerekiyor — yalnızca …"</td><td>Önceki fotoğraf okunamadı. Yalnız istenen yüzü çek ve
+      ekrandaki notu oku (ör. "kapak bandı listeyi örtüyor" → listenin tamamı görünen açıdan çek).</td></tr>
+  </table>
+
+  <div class="two" style="margin-top:8px">
+    <div class="box tips">
+      <h4>📸 İyi fotoğraf için</h4>
+      <ul>
+        <li>Telefonu etikete <b>paralel</b> tut, yazılar düz görünsün.</li>
+        <li>Parlak ambalajda <b>yansımayı</b> önlemek için hafif açı değiştir.</li>
+        <li>Yazı <b>net</b> olsun; bulanıksa tekrar çek.</li>
+        <li>Kavisli pakette listenin <b>kenarları kesilmesin</b>; gerekirse paketi çevir.</li>
+        <li>İçindekilerde <b>alerjen</b> ve "içerebilir" cümlesi kadrajda kalsın.</li>
+      </ul>
+    </div>
+    <div class="box tips">
+      <h4>👤 Hesabım</h4>
+      <ul>
+        <li>Sağ üstteki <b>Hesabım</b>'da bugün, son 7 gün ve toplam ürün sayın.</li>
+        <li>Gönderdiğin ürünler: <b>Tamamlandı</b> ya da hangi fotoğrafın <b>eksik</b> olduğu.</li>
+        <li><b>Şifremi değiştir</b> ve <b>Çıkış yap</b> buradadır.</li>
+        <li>Telefonu başkasıyla paylaşıyorsan işin bitince çıkış yap.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2>Market kuralları</h2>
+  <div class="two">
+    <div class="box do">
+      <h4>Yap</h4>
+      <ul>
+        <li>Girişte görevliye kısaca ne yaptığını anlat, izin iste.</li>
+        <li><b>Yalnız ürün ambalajını</b> çek.</li>
+        <li>Kendi <b>reyonundan</b> topla.</li>
+        <li>Bir markette en fazla <b>15 dakika, 15–20 ürün</b>.</li>
+        <li>Ürünü çektikten sonra rafa geri koy.</li>
+        <li>Görevli bırakmanı isterse <b>tartışmadan bırak</b>.</li>
+      </ul>
+    </div>
+    <div class="box dont">
+      <h4>Yapma</h4>
+      <ul>
+        <li><b>İnsanları</b>, çalışanları, kasaları, ekranları çekme.</li>
+        <li><b>Fiyat etiketlerini</b> ve market içini geniş açıyla çekme.</li>
+        <li>Ürünü açma, zarar verme; rafı boşaltma, koridoru kapatma.</li>
+        <li>Fotoğrafları WhatsApp, sosyal medya ya da e-postayla paylaşma.</li>
+        <li>Şifreni ya da anahtarını kimseyle paylaşma.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2>Sorun mu var?</h2>
+  <div class="faq">
+    <div><b>Şifremi unuttum / giriş yapamıyorum</b>Koordinatöre haber ver; şifreni sıfırlayıp yeni geçici anahtar verir.</div>
+    <div><b>Kamera açılmıyor</b>Tarayıcı izin isterse "İzin ver"e bas. Barkod okunmazsa "Barkodu elle gir"i kullan.</div>
+    <div><b>Yanlış ürün gönderdim</b>Koordinatöre barkodu yaz; sistemde düzeltilir.</div>
+    <div><b>"Beklemede" yazıyor</b>İnternet gelince fotoğraflar kendiliğinden gider; sayfayı kapatma, çıkış yapma.</div>
+  </div>
+
+  <div class="notice">
+    <div><b>Kişisel verilerin:</b> Adın, telefonun ya da e-postan bu sistemde istenmez. Ayrıntılar ve hakların:
+      <b>gonullu.rafskoru.com.tr/intake/bilgilendirme.html</b><br>RafSkoru tıbbi, beslenme veya satın alma tavsiyesi vermez.</div>
+    <div class="contact">rafskoru.iletisim@gmail.com</div>
+  </div>
+</section>
+
+</body>
+</html>
