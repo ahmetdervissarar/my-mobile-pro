@@ -18,10 +18,21 @@
   <main id="app">
     <!-- 1) Kod girişi -->
     <section id="screen-login" class="screen">
+      <div class="project-notice" role="note">
+        <p><strong>Bu bir proje çalışmasıdır.</strong> RafSkoru, paketli gıdaların etiket bilgilerini
+          (içindekiler, besin değerleri, alerjen beyanları) toplayan, geliştirme aşamasındaki bir projedir.
+          Bu sayfa yalnızca ürün ambalajı fotoğrafı toplamak içindir.</p>
+        <ul>
+          <li>Katılım gönüllüdür; ücret ödenmez, istediğin zaman bırakabilirsin.</li>
+          <li>RafSkoru herhangi bir market zinciri, üretici ya da resmî kurum adına çalışmaz; marketlerle bir anlaşması yoktur.</li>
+          <li>Market görevlisi çekimi bırakmanı isterse bırak.</li>
+        </ul>
+      </div>
+
       <h2>Giriş</h2>
       <p class="hint">Gönüllü kodun ve şifrenle giriş yap. İlk girişte koordinatörün verdiği geçici anahtarı yaz; ardından kendi şifreni belirleyeceksin. İsim, telefon veya e-posta istenmez.</p>
       <label for="loginCode">Gönüllü kodu</label>
-      <input id="loginCode" type="text" autocomplete="off" placeholder="ör. MRS-01" />
+      <input id="loginCode" type="text" autocomplete="off" placeholder="ör. RS-001" />
       <label for="loginKey">Şifre (ilk girişte geçici anahtar)</label>
       <input id="loginKey" type="password" autocomplete="off" />
       <label class="ack-row" for="loginAck">
@@ -152,6 +163,11 @@
       <p class="hint">Telefonu başkasıyla paylaşıyorsan işin bitince çıkış yap.</p>
     </section>
   </main>
+
+  <footer class="project-footer">
+    Gönüllü proje çalışması — RafSkoru hiçbir market, üretici ya da resmî kurum adına çalışmaz.
+    <a href="bilgilendirme.html" target="_blank" rel="noopener">Bilgilendirme ve kurallar</a>
+  </footer>
 
   <script src="app.js"></script>
 </body>
