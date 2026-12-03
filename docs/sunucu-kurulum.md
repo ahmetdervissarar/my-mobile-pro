@@ -112,10 +112,17 @@ Sertifika, `gonullu` DNS kaydı görünür olunca Caddy tarafından kendiliğind
 `data/` klasörüne ve `.env`'e dokunulmaz.
 
 ## 6. Bilgisayarla eşitleme ve yedek
-Gönüllü kayıtları ve fotoğrafları düzenli olarak bilgisayara çekilir (aynı zamanda yedek);
-köprü betiği (`gonullu-parti.mts`) bilgisayarda çalışır. Toplama ihtiyaç listesi
-(`toplama-ihtiyac.mts`) her parti oturumundan sonra sunucuya gönderilir. Eşitleme betiği
-sunucu kurulunca yazılacak.
+Gönüllü kayıtları ve fotoğrafları düzenli olarak bilgisayara çekilir (aynı zamanda yedek).
+Bilgisayarda, `apps/backend` içinden:
+- `npx tsx scripts/label-pipeline/sunucudan-cek.mts` — kayıtların tutarlı kopyası (`VACUUM INTO`,
+  hizmet çalışırken güvenli) ve yalnız yeni fotoğraflar `data/intake-sunucu/` altına iner; boyutlar
+  karşılaştırılır. `volunteers.json` ve `.env` çekilmez. Sunucuda hiçbir şey silinmez.
+- `npx tsx scripts/label-pipeline/gonullu-parti.mts --kaynak=sunucu` — okuma partisi bu kopyadan hazırlanır.
+- `npx tsx scripts/label-pipeline/sunucudan-cek.mts --ihtiyac-gonder` — her parti oturumundan sonra
+  toplama ihtiyaç listesi sunucuya gönderilir.
+
+Sunucudan eski fotoğrafların silinmesi henüz yok (disk ~13 GB boş); ilk partiler sorunsuz akınca,
+yalnız bilgisayarda doğrulanmış ve partiye aktarılmış fotoğrafları silen ayrı bir adım eklenecek.
 
 ## Gizlilik notları (hukuk incelemesine)
 - Sunucu Türkiye'de; gönüllü verisi yurt dışına aktarılmaz.

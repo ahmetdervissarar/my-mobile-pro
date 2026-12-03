@@ -6,9 +6,14 @@ CLAUDE.md'deki bütün kurallar geçerlidir; bu oturum onay vermez, commit/push 
 
 Komutlar `apps/backend` klasöründen çalışır.
 
+## 0. Sunucudan çek (gönüllüler sunucuyu kullanıyorsa)
+- `npx tsx scripts/label-pipeline/sunucudan-cek.mts` → sunucudaki kayıtların kopyasını ve yeni
+  fotoğrafları `data/intake-sunucu/` altına indirir (sunucuda hiçbir şeyi silmez). `--kuru` yalnız
+  ne ineceğini gösterir. Aşağıdaki `gonullu-parti.mts` komutlarına `--kaynak=sunucu` eklenir.
+
 ## 1. Partiyi hazırla (ana oturum)
-- `npx tsx scripts/label-pipeline/gonullu-parti.mts --kuru` → kaç kaydın aktarılacağını gösterir.
-- `npx tsx scripts/label-pipeline/gonullu-parti.mts` → `data/label-store/gonullu/<tarih>-g<n>/`
+- `npx tsx scripts/label-pipeline/gonullu-parti.mts --kaynak=sunucu --kuru` → kaç kaydın aktarılacağını gösterir.
+- `npx tsx scripts/label-pipeline/gonullu-parti.mts --kaynak=sunucu` → `data/label-store/gonullu/<tarih>-g<n>/`
   klasörünü (`<B>`) yazar. Yalnız tamamlanmış, terk edilmemiş, daha önce aktarılmamış kayıtlar
   alınır; aynı barkodun en yeni kaydı kullanılır.
 - `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/label-pipeline/shrink-photos.ps1 -BatchDir "<B>"`
@@ -31,7 +36,9 @@ Gönüllü partisinde kuyruk adımı yoktur. Codex'e yeni konuşmada şunu ver:
 ## 4. Gönüllü aracının ihtiyaç listesini tazele
 - `npx tsx scripts/label-pipeline/toplama-ihtiyac.mts`
   Gönüllü çekimi depoya aktarılan teyit ürünleri artık "onay bekliyor" olur; gönüllülerden bir daha
-  istenmez. Sunucu kurulduğunda bu dosya (`data/intake/toplama-ihtiyac.json`) sunucuya kopyalanır.
+  istenmez.
+- `npx tsx scripts/label-pipeline/sunucudan-cek.mts --ihtiyac-gonder` → yeni listeyi sunucuya
+  gönderir (özet karşılaştırılır); gönüllü aracı yeni listeyi hemen kullanır.
 
 ## Gizlilik
 Parti klasörüne gönüllü kodu, market ya da şehir yazılmaz; yalnız kayıt kimliği yazılır. Kimin

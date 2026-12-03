@@ -6,8 +6,9 @@
 // olarak yazılır (collect-reads manifest'teki photoSource'u taşır).
 //
 // Kullanım (apps/backend içinden):
-//   npx tsx scripts/label-pipeline/gonullu-parti.mts [--adet=50] [--kuru]
+//   npx tsx scripts/label-pipeline/gonullu-parti.mts [--adet=50] [--kuru] [--kaynak=sunucu]
 //   --kuru: hiçbir şey yazmaz, yalnız neyin aktarılacağını gösterir.
+//   --kaynak=sunucu: gönüllü sunucusundan çekilen kopyayı kullanır (önce sunucudan-cek.mts).
 //
 // Seçim: terk edilmemiş, istenen bütün fotoğrafları gelmiş, daha önce aktarılmamış kayıtlar
 // (en eskiden yeniye). Aktarılan kayıt kimlikleri data/label-store/gonullu/aktarilan.json'a
@@ -27,10 +28,22 @@ const catalogMod = await import(pathToFileURL(join(b, 'src/catalog/catalog.ts'))
 
 const dry = process.argv.includes('--kuru');
 const adet = Math.min(Math.max(Number(process.argv.find((a) => a.startsWith('--adet='))?.slice(7) ?? 50) || 50, 1), 200);
-
-intakeDb.initIntakeDb(intakeCfg.getIntakeDbPath());
-const photosDir: string = intakeCfg.getIntakePhotosDir();
+// --kaynak=sunucu: sunucudan-cek.mts ile çekilen kopya (data/intake-sunucu/); varsayılan yerel data/intake/.
+const kaynak = process.argv.find((a) => a.startsWith('--kaynak='))?.slice(9) ?? 'yerel';
+if (kaynak !== 'yerel' && kaynak !== 'sunucu') {
+  console.error('DUR: --kaynak yalnız "yerel" ya da "sunucu" olabilir.');
+  process.exit(1);
+}
 const dataDir = join(b, 'data');
+const serverCopyDir = join(dataDir, 'intake-sunucu');
+if (kaynak === 'sunucu' && !existsSync(join(serverCopyDir, 'intake.db'))) {
+  console.error('DUR: sunucu kopyası yok. Önce: npx tsx scripts/label-pipeline/sunucudan-cek.mts');
+  process.exit(1);
+}
+
+intakeDb.initIntakeDb(kaynak === 'sunucu' ? join(serverCopyDir, 'intake.db') : intakeCfg.getIntakeDbPath());
+const photosDir: string = kaynak === 'sunucu' ? join(serverCopyDir, 'photos') : intakeCfg.getIntakePhotosDir();
+console.log(`Kaynak: ${kaynak === 'sunucu' ? 'sunucu kopyası (data/intake-sunucu)' : 'yerel (data/intake)'}`);
 const rootDir = join(dataDir, 'label-store', 'gonullu');
 const statePath = join(rootDir, 'aktarilan.json');
 
