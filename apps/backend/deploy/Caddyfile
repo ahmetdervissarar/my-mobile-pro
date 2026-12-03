@@ -15,7 +15,8 @@ gonullu.rafskoru.com.tr {
 	}
 
 	handle / {
-		redir /intake/ 302
+		# "*" şart: yoksa Caddy "/intake/" kısmını eşleştirici sanar ve yönlendirme hiç çalışmaz.
+		redir * /intake/ 302
 	}
 
 	handle {
