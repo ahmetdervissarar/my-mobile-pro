@@ -611,8 +611,37 @@
     el('captureStep').hidden = !hasBarcodeDetectorSupport();
   }
 
-  async function handleBarcodePhoto() {
-    const input = el('barcodePhotoInput');
+  // ── Evden yükleme: çekim zamanı ve barkod fotoğrafı ─────────────────────
+  // Galeriden seçilen dosyada File.lastModified çoğu Android'de çekim anıdır; iPhone'da
+  // seçme anı olabilir. Yalnız makul aralıktaysa (gelecekte değil, son 60 gün) kullanılır.
+  const MAX_GALLERY_AGE_MS = 60 * 24 * 60 * 60 * 1000;
+  const SAME_PRODUCT_WINDOW_MS = 10 * 60 * 1000;
+
+  function photoTakenAt(file, fromGallery) {
+    const now = Date.now();
+    if (!fromGallery) return now;
+    const t = Number(file.lastModified);
+    return Number.isFinite(t) && t <= now + 60_000 && t >= now - MAX_GALLERY_AGE_MS ? Math.min(t, now) : null;
+  }
+
+  function formatClock(ms) {
+    try {
+      return new Date(ms).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    } catch {
+      return '';
+    }
+  }
+
+  /** Son okunan barkodun fotoğrafı (yalnız bu telefonda; sunucuya YÜKLENMEZ). */
+  let barcodeCapture = null; // { previewUrl, takenAt, fromGallery }
+
+  function setBarcodeCapture(value) {
+    if (barcodeCapture?.previewUrl) URL.revokeObjectURL(barcodeCapture.previewUrl);
+    barcodeCapture = value;
+  }
+
+  async function handleBarcodePhoto(inputId = 'barcodePhotoInput', fromGallery = false) {
+    const input = el(inputId);
     const file = input.files[0];
     input.value = '';
     if (!file) return;
@@ -625,6 +654,7 @@
       if (!rawValue) throw new Error('not_detected');
 
       pendingBarcode = rawValue;
+      setBarcodeCapture({ previewUrl: URL.createObjectURL(file), takenAt: photoTakenAt(file, fromGallery), fromGallery });
       el('confirmBarcodeDisplay').textContent = formatBarcodeForDisplay(rawValue);
       el('captureStep').hidden = true;
       el('confirmStep').hidden = false;
@@ -669,7 +699,12 @@
       el('barcodePhotoInput').click();
     });
 
-    el('barcodePhotoInput').addEventListener('change', () => void handleBarcodePhoto());
+    el('barcodePhotoInput').addEventListener('change', () => void handleBarcodePhoto('barcodePhotoInput', false));
+
+    el('startGalleryBtn').addEventListener('click', () => {
+      el('barcodeGalleryInput').click();
+    });
+    el('barcodeGalleryInput').addEventListener('change', () => void handleBarcodePhoto('barcodeGalleryInput', true));
 
     el('confirmYesBtn').addEventListener('click', () => {
       if (!pendingBarcode) return;
@@ -689,6 +724,7 @@
 
     el('manualLookupBtn').addEventListener('click', () => {
       const barcode = el('manualBarcode').value.trim();
+      setBarcodeCapture(null);
       if (barcode) void lookupBarcode(barcode);
     });
 
@@ -767,8 +803,20 @@
 
     captureForm.hidden = false;
     applyAssignedReyon(true);
-    for (const key of Object.keys(capturedPhotos)) delete capturedPhotos[key];
+    for (const key of Object.keys(capturedPhotos)) {
+      if (capturedPhotos[key]?.previewUrl) URL.revokeObjectURL(capturedPhotos[key].previewUrl);
+      delete capturedPhotos[key];
+    }
+    const thumbWrap = el('barcodeThumbWrap');
+    if (barcodeCapture) {
+      el('barcodeThumb').src = barcodeCapture.previewUrl;
+      thumbWrap.hidden = false;
+    } else {
+      thumbWrap.hidden = true;
+    }
+    el('timeWarningAck').checked = false;
     renderSlots(currentLookup.neededSlots);
+    updateTimeWarning();
     updateSubmitButtonState();
   }
 
@@ -784,16 +832,24 @@
           <span>${SLOT_LABELS[slot] || slot}</span>
           <span class="slot-status pending" data-slot-status="${slot}">bekliyor</span>
         </div>
+        <p class="slot-when" data-slot-when="${slot}" hidden></p>
         <input type="file" accept="image/*" capture="environment" data-slot-input="${slot}" />
-        <button type="button" class="secondary slot-capture-btn" data-slot-btn="${slot}">Fotoğraf çek</button>
+        <input type="file" accept="image/*" data-slot-gallery="${slot}" />
+        <div class="slot-btns">
+          <button type="button" class="secondary slot-capture-btn" data-slot-btn="${slot}">Fotoğraf çek</button>
+          <button type="button" class="secondary slot-capture-btn" data-slot-gallery-btn="${slot}">Galeriden seç</button>
+        </div>
       `;
       wrap.appendChild(card);
 
       const input = card.querySelector(`[data-slot-input="${slot}"]`);
+      const galleryInput = card.querySelector(`[data-slot-gallery="${slot}"]`);
       card.querySelector(`[data-slot-btn="${slot}"]`).addEventListener('click', () => input.click());
+      card.querySelector(`[data-slot-gallery-btn="${slot}"]`).addEventListener('click', () => galleryInput.click());
 
-      input.addEventListener('change', async () => {
-        const file = input.files[0];
+      const onPicked = async (sourceInput, fromGallery) => {
+        const file = sourceInput.files[0];
+        sourceInput.value = '';
         if (!file) return;
 
         const statusBadge = card.querySelector(`[data-slot-status="${slot}"]`);
@@ -801,7 +857,16 @@
 
         try {
           const blob = await resizeImageFile(file);
-          capturedPhotos[slot] = { blob, previewUrl: URL.createObjectURL(blob) };
+          if (capturedPhotos[slot]?.previewUrl) URL.revokeObjectURL(capturedPhotos[slot].previewUrl);
+          capturedPhotos[slot] = {
+            blob,
+            previewUrl: URL.createObjectURL(blob),
+            takenAt: photoTakenAt(file, fromGallery),
+            fromGallery,
+          };
+          const when = card.querySelector(`[data-slot-when="${slot}"]`);
+          when.hidden = !(fromGallery && capturedPhotos[slot].takenAt);
+          if (!when.hidden) when.textContent = `Çekim: ${formatClock(capturedPhotos[slot].takenAt)}`;
 
           let preview = card.querySelector('img.slot-preview');
           if (!preview) {
@@ -811,22 +876,61 @@
           }
           preview.src = capturedPhotos[slot].previewUrl;
 
-          statusBadge.textContent = 'çekildi';
+          statusBadge.textContent = fromGallery ? 'seçildi' : 'çekildi';
           statusBadge.className = 'slot-status captured';
           card.querySelector(`[data-slot-btn="${slot}"]`).textContent = 'Yeniden çek';
+          card.querySelector(`[data-slot-gallery-btn="${slot}"]`).textContent = 'Başka seç';
         } catch {
           statusBadge.textContent = 'hata — tekrar dene';
           statusBadge.className = 'slot-status error';
         }
 
+        updateTimeWarning();
         updateSubmitButtonState();
-      });
+      };
+      input.addEventListener('change', () => void onPicked(input, false));
+      galleryInput.addEventListener('change', () => void onPicked(galleryInput, true));
+    }
+  }
+
+  /**
+   * Barkod ve ürün fotoğrafları arasında 10 dakikadan fazla fark varsa (zamanı bilinenler
+   * arasında) farklı ürünlere ait olabilir: uyarı gösterilir, onay kutusu işaretlenmeden
+   * gönderilemez. Zamanı bilinmeyen (iPhone galerisi) fotoğraflar karşılaştırmaya girmez.
+   */
+  function photoTimes() {
+    const times = [];
+    if (barcodeCapture?.takenAt) times.push(barcodeCapture.takenAt);
+    for (const slot of currentLookup?.neededSlots || []) {
+      if (capturedPhotos[slot]?.takenAt) times.push(capturedPhotos[slot].takenAt);
+    }
+    return times;
+  }
+
+  function timeSpreadMs() {
+    const times = photoTimes();
+    return times.length < 2 ? 0 : Math.max(...times) - Math.min(...times);
+  }
+
+  function updateTimeWarning() {
+    const spread = timeSpreadMs();
+    const box = el('timeWarning');
+    if (spread > SAME_PRODUCT_WINDOW_MS) {
+      const minutes = Math.round(spread / 60000);
+      const span = minutes >= 120 ? `${Math.round(minutes / 60)} saat` : `${minutes} dakika`;
+      el('timeWarningText').textContent =
+        `Bu fotoğraflar arasında ${span} fark var. Hepsi aynı ürüne mi ait? Emin değilsen barkodu ve fotoğrafları yeniden seç.`;
+      box.hidden = false;
+    } else {
+      box.hidden = true;
+      el('timeWarningAck').checked = false;
     }
   }
 
   function updateSubmitButtonState() {
     const allCaptured = currentLookup.neededSlots.every((slot) => capturedPhotos[slot]);
-    el('submitProductBtn').disabled = !allCaptured || currentLookup.neededSlots.length === 0;
+    const timeOk = el('timeWarning').hidden || el('timeWarningAck').checked;
+    el('submitProductBtn').disabled = !allCaptured || currentLookup.neededSlots.length === 0 || !timeOk;
   }
 
   async function submitProduct() {
@@ -846,7 +950,8 @@
       marketChainOther: session.chain === LOCAL_MARKET_CHAIN_KEY ? session.marketChainOther : '',
       city: session.city,
       category,
-      clientCreatedAt: new Date().toISOString(),
+      // Evden yüklemede gözlem zamanı, bilinen en erken çekim anıdır (galeri); yoksa şimdi.
+      clientCreatedAt: new Date(Math.min(Date.now(), ...photoTimes())).toISOString(),
       requestedSlots: currentLookup.neededSlots,
       photos,
       submissionId: null,
@@ -861,6 +966,7 @@
 
     void syncQueue();
 
+    setBarcodeCapture(null);
     setTimeout(() => {
       showScreen('scan');
       resetScanState();
@@ -869,6 +975,7 @@
 
   function bindResultScreen() {
     el('submitProductBtn').addEventListener('click', () => void submitProduct());
+    el('timeWarningAck').addEventListener('change', () => updateSubmitButtonState());
     el('categorySelect').addEventListener('change', () => applyAssignedReyon(false));
   }
 

@@ -73,8 +73,11 @@
 
       <div id="captureStep">
         <button id="startScanBtn" class="primary">Barkodu çek</button>
-        <p class="hint">Barkod fotoğrafı yüklenmez, yalnız numarayı okumak için kullanılır.</p>
+        <button id="startGalleryBtn" class="secondary">Barkodu galeriden seç</button>
+        <p class="hint">Barkod fotoğrafı yüklenmez, yalnız numarayı okumak için kullanılır. Markette önceden çektiğin
+          fotoğrafları evde yüklüyorsan "galeriden seç"i kullan.</p>
         <input id="barcodePhotoInput" type="file" accept="image/*" capture="environment" hidden />
+        <input id="barcodeGalleryInput" type="file" accept="image/*" hidden />
       </div>
 
       <p class="hint" id="barcodeReaderLoading" hidden>Barkod okuyucu hazırlanıyor…</p>
@@ -115,7 +118,20 @@
         <select id="categorySelect"></select>
         <p id="reyonHint" class="hint" hidden></p>
 
+        <div id="barcodeThumbWrap" class="barcode-thumb" hidden>
+          <img id="barcodeThumb" alt="Barkod fotoğrafı" />
+          <p class="hint">Barkod fotoğrafın. Aşağıda seçtiğin fotoğrafların <strong>bu ürüne</strong> ait olduğunu kontrol et.</p>
+        </div>
+
         <div id="slotsWrap" class="slots-wrap"></div>
+
+        <div id="timeWarning" class="time-warning" hidden>
+          <p id="timeWarningText"></p>
+          <label class="ack-row" for="timeWarningAck">
+            <input id="timeWarningAck" type="checkbox" />
+            <span>Kontrol ettim, hepsi bu ürüne ait.</span>
+          </label>
+        </div>
 
         <p class="reminder">⚠️ Fotoğraflarda insan olmamalı — yalnızca ürün, içindekiler ve besin tablosu.</p>
 

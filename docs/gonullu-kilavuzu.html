@@ -18,46 +18,46 @@
   .page:last-child { page-break-after: auto; }
 
   .hero { background: linear-gradient(135deg, var(--pine) 0%, var(--pine-dark) 100%); color: #fff; border-radius: 14px;
-          padding: 16px 20px 18px; display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; }
+          padding: 12px 18px 14px; display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; }
   .hero .brand { font-size: 11pt; letter-spacing: .08em; text-transform: uppercase; opacity: .85; font-weight: 700; }
-  .hero h1 { margin: 4px 0 2px; font-size: 25pt; line-height: 1.1; }
+  .hero h1 { margin: 2px 0 2px; font-size: 22pt; line-height: 1.1; }
   .hero p { margin: 0; opacity: .92; font-size: 11pt; }
   .hero .tag { background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.35); border-radius: 999px;
                padding: 5px 12px; font-size: 9.5pt; white-space: nowrap; font-weight: 600; }
 
-  .address { margin: 12px 0 0; border: 2px solid var(--pine); border-radius: 12px; padding: 12px 16px;
+  .address { margin: 10px 0 0; border: 2px solid var(--pine); border-radius: 12px; padding: 9px 14px;
              display: flex; align-items: center; gap: 14px; background: #fff; }
   .address .icon { width: 42px; height: 42px; border-radius: 50%; background: var(--pine-soft); color: var(--pine);
                    display: flex; align-items: center; justify-content: center; font-size: 20pt; flex: 0 0 auto; }
   .address .label { font-size: 9pt; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; font-weight: 700; }
-  .address .url { font-size: 19pt; font-weight: 800; color: var(--pine-dark); letter-spacing: .01em; }
+  .address .url { font-size: 17pt; font-weight: 800; color: var(--pine-dark); letter-spacing: .01em; }
   .address .hint { font-size: 9.5pt; color: var(--muted); }
 
-  h2 { font-size: 13pt; margin: 16px 0 8px; color: var(--pine-dark); display: flex; align-items: center; gap: 8px; }
+  h2 { font-size: 12.5pt; margin: 11px 0 6px; color: var(--pine-dark); display: flex; align-items: center; gap: 8px; }
   h2::before { content: ""; width: 5px; height: 16px; border-radius: 3px; background: var(--pine); display: inline-block; }
 
   .given { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-  .given div { background: var(--grey-bg); border-radius: 10px; padding: 10px 12px; }
+  .given div { background: var(--grey-bg); border-radius: 10px; padding: 7px 10px; }
   .given b { display: block; font-size: 10.5pt; }
   .given small { color: var(--muted); font-size: 9pt; }
   .given .ex { font-family: Consolas, monospace; background: #fff; border: 1px solid var(--line); border-radius: 6px;
                padding: 1px 6px; font-size: 9.5pt; }
 
   .steps { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .step { border: 1px solid var(--line); border-radius: 12px; padding: 11px 12px 11px 52px; position: relative; background: #fff; min-height: 92px; }
-  .step .n { position: absolute; left: 12px; top: 11px; width: 30px; height: 30px; border-radius: 50%; background: var(--pine);
+  .step { border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px 8px 48px; position: relative; background: #fff; }
+  .step .n { position: absolute; left: 10px; top: 9px; width: 30px; height: 30px; border-radius: 50%; background: var(--pine);
              color: #fff; font-weight: 800; display: flex; align-items: center; justify-content: center; font-size: 12pt; }
   .step h3 { margin: 0 0 3px; font-size: 11pt; }
   .step p { margin: 0; font-size: 9.6pt; color: #333; }
   .btn { display: inline-block; background: var(--pine); color: #fff; border-radius: 6px; padding: 0 7px; font-size: 8.8pt; font-weight: 700; white-space: nowrap; }
 
-  .first { background: var(--pine-soft); border-radius: 12px; padding: 11px 14px; display: flex; gap: 12px; align-items: flex-start; }
+  .first { background: var(--pine-soft); border-radius: 12px; padding: 8px 12px; display: flex; gap: 12px; align-items: flex-start; }
   .first .big { font-size: 20pt; line-height: 1; }
   .first p { margin: 0; }
 
   .slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 4px; }
-  .slot { border: 1px dashed var(--pine); border-radius: 10px; padding: 9px 10px; text-align: center; background: #fff; }
-  .slot .e { font-size: 18pt; }
+  .slot { border: 1px dashed var(--pine); border-radius: 10px; padding: 6px 8px; background: #fff; display: flex; align-items: center; gap: 8px; }
+  .slot .e { font-size: 15pt; flex: 0 0 auto; }
   .slot b { display: block; font-size: 10pt; }
   .slot small { color: var(--muted); font-size: 8.8pt; }
 
@@ -89,6 +89,14 @@
   .faq div { font-size: 9.6pt; }
   .faq b { display: block; color: var(--pine-dark); }
 
+  .home { margin-top: 4px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); display: grid; grid-template-columns: 1fr 1fr; }
+  .home > div { padding: 8px 12px; font-size: 9.3pt; }
+  .home .store { background: #fff7e6; }
+  .home .house { background: var(--pine-soft); }
+  .home h4 { margin: 0 0 4px; font-size: 10.5pt; }
+  .home ol { margin: 0; padding-left: 18px; }
+  .home li { margin-bottom: 2px; }
+  .home .warnline { grid-column: 1 / -1; background: var(--warn-bg); color: var(--warn); font-weight: 700; font-size: 9pt; padding: 6px 12px; }
   .notice { position: absolute; left: 14mm; right: 14mm; bottom: 10mm; border-top: 2px solid var(--pine);
             padding-top: 8px; font-size: 8.8pt; color: var(--muted); display: flex; justify-content: space-between; gap: 16px; }
   .notice b { color: var(--ink); }
@@ -150,9 +158,30 @@
 
   <h2>Yeni bir üründe istenen 3 fotoğraf</h2>
   <div class="slots">
-    <div class="slot"><div class="e">📦</div><b>Ön yüz</b><small>Marka ve ürün adı okunsun</small></div>
-    <div class="slot"><div class="e">📝</div><b>İçindekiler</b><small>Listenin başı, sonu ve "içerebilir" cümlesi aynı karede</small></div>
-    <div class="slot"><div class="e">📊</div><b>Besin tablosu</b><small>Bütün satırlar ve sayılar net</small></div>
+    <div class="slot"><div class="e">📦</div><div><b>Ön yüz</b><small>Marka ve ürün adı okunsun</small></div></div>
+    <div class="slot"><div class="e">📝</div><div><b>İçindekiler</b><small>Liste ve "içerebilir" cümlesi tek karede</small></div></div>
+    <div class="slot"><div class="e">📊</div><div><b>Besin tablosu</b><small>Bütün satırlar ve sayılar net</small></div></div>
+  </div>
+
+  <h2>Markette hızlı çek, evde yükle</h2>
+  <div class="home">
+    <div class="store">
+      <h4>🛒 Markette (internet gerekmez)</h4>
+      <ol>
+        <li>Telefonun kendi kamerasıyla her ürün için <b>önce barkodu</b> çek,</li>
+        <li>sonra ön yüz, içindekiler, besin tablosu.</li>
+        <li>Bitince sıradaki ürüne geç. Ürünleri karıştırma.</li>
+      </ol>
+    </div>
+    <div class="house">
+      <h4>🏠 Evde</h4>
+      <ol>
+        <li>Market ve şehri seç (fotoğrafları çektiğin market).</li>
+        <li><span class="btn">Barkodu galeriden seç</span></li>
+        <li>İstenen her yüz için <span class="btn">Galeriden seç</span>, sonra <span class="btn">Gönder</span>.</li>
+      </ol>
+    </div>
+    <div class="warnline">⚠️ Gönderirken küçük resimlerden, fotoğrafların o barkodun ürününe ait olduğunu kontrol et.</div>
   </div>
 
   <div class="notice">

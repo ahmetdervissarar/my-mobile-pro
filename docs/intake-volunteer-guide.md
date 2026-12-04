@@ -116,6 +116,25 @@ süt reyonundaki bir ürün → "Süt ve süt ürünleri"); ekranda "senin
 reyonunda değil" uyarısı çıkar ama gönderebilirsin. Hangisini seçeceğinden
 emin değilsen "Diğer"i işaretle. Tüm fotoğraflar tamam olunca "Gönder"e bas.
 
+## Markette hızlı çek, evde yükle
+
+Markette zamanın azsa fotoğrafları önce telefonunun **kendi kamerasıyla**
+çekip evde yükleyebilirsin:
+
+1. **Markette**, her ürün için sırayla: **önce barkod**, sonra ön yüz,
+   içindekiler, besin tablosu. Sonra sıradaki ürüne geç. Barkod, galeride
+   ürünleri birbirinden ayıran işarettir.
+2. **Evde** sayfayı aç, fotoğrafları çektiğin **market ve şehri** seç.
+3. **"Barkodu galeriden seç"** ile ürünün barkod fotoğrafını seç. Sayfa
+   her zamanki gibi ne gerektiğini söyler ("zaten toplandı" ise geç).
+4. İstenen her yüz için **"Galeriden seç"**, sonra **Gönder**.
+
+Gönder ekranında barkod fotoğrafının küçük resmi görünür: seçtiğin
+fotoğrafların **o ürüne** ait olduğunu kontrol et. Fotoğraflar arasında
+10 dakikadan fazla fark varsa sayfa uyarır; emin değilsen yeniden seç.
+Yanlış ürüne bağlanan bir içindekiler fotoğrafı yanlış alerjen bilgisi
+demektir.
+
 ## 6. Bağlantı yoksa ne olur?
 
 Merak etme — mağazada internet zayıfsa fotoğraflar telefonunda
