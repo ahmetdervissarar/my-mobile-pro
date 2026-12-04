@@ -444,13 +444,40 @@
    * başarısız olur. Görüntü birkaç makul boyuta küçültülüp sırayla denenir. Fotoğrafın
    * yönü (EXIF) createImageBitmap ile düzeltilir.
    */
-  async function barcodeImageCandidates(file) {
-    let bitmap;
-    try {
-      bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
-    } catch {
-      bitmap = await createImageBitmap(file); // seçeneği tanımayan eski tarayıcılar
+  /** Görüntüyü çözer: önce createImageBitmap, olmazsa (eski iPhone'lar) <img> ile. */
+  async function decodeImageFile(file) {
+    if (typeof createImageBitmap === 'function') {
+      try {
+        return await createImageBitmap(file, { imageOrientation: 'from-image' });
+      } catch {
+        try {
+          return await createImageBitmap(file); // seçeneği tanımayan tarayıcılar
+        } catch {
+          // <img> yoluna düş
+        }
+      }
     }
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise((resolve, reject) => {
+        const image = new Image();
+        image.onload = () => resolve(image);
+        image.onerror = () => reject(new Error('image_decode_failed'));
+        image.src = url;
+      });
+      return { width: img.naturalWidth, height: img.naturalHeight, source: img };
+    } finally {
+      // <img> çizildikten sonra bırakılır (aşağıda drawImage senkron)
+      setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    }
+  }
+
+  /** Son barkod denemesinin teknik özeti (kişisel veri içermez). */
+  let lastBarcodeDiag = {};
+
+  async function barcodeImageCandidates(file) {
+    const bitmap = await decodeImageFile(file);
+    lastBarcodeDiag.image = `${bitmap.width}×${bitmap.height}`;
     const longEdge = Math.max(bitmap.width, bitmap.height);
     const candidates = [];
     for (const target of [1600, 2600, 1000]) {
@@ -458,7 +485,7 @@
       const canvas = document.createElement('canvas');
       canvas.width = Math.max(1, Math.round(bitmap.width * scale));
       canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-      canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      canvas.getContext('2d').drawImage(bitmap.source || bitmap, 0, 0, canvas.width, canvas.height);
       candidates.push(canvas);
       if (scale === 1) break; // görüntü zaten küçük: tek aday yeter
     }
@@ -466,36 +493,74 @@
     return candidates;
   }
 
-  async function detectWith(DetectorClass, images) {
+  /** Dönüş: { value, failed } — failed: okuyucu hiç çalışamadı (her denemede hata). */
+  async function detectWith(DetectorClass, images, label) {
     let detector;
     try {
       detector = new DetectorClass({ formats: BARCODE_FORMATS });
-    } catch {
-      return null;
+    } catch (err) {
+      lastBarcodeDiag.errors.push(`${label}:${err?.name || 'hata'}`);
+      return { value: null, failed: true };
     }
+    let errors = 0;
     for (const image of images) {
       try {
         const found = await detector.detect(image);
-        if (found.length > 0 && found[0].rawValue) return found[0].rawValue;
-      } catch {
-        // Bu boyutta okunamadı; sıradaki aday denenir.
+        if (found.length > 0 && found[0].rawValue) return { value: found[0].rawValue, failed: false };
+      } catch (err) {
+        errors += 1;
+        lastBarcodeDiag.errors.push(`${label}:${err?.name || 'hata'}`);
       }
     }
-    return null;
+    return { value: null, failed: errors === images.length };
   }
 
+  /** Dönüş: { value, readerFailed } — readerFailed: hiçbir okuyucu bu telefonda çalışamadı. */
   async function detectBarcodeFromFile(file) {
+    lastBarcodeDiag = { paths: [], errors: [] };
     const images = await barcodeImageCandidates(file);
+    const outcomes = [];
     if (NativeBarcodeDetector && (await nativeDetectorUsable())) {
-      const value = await detectWith(NativeBarcodeDetector, images);
-      if (value) return value;
+      lastBarcodeDiag.paths.push('telefon');
+      const result = await detectWith(NativeBarcodeDetector, images, 'telefon');
+      if (result.value) return { value: result.value, readerFailed: false };
+      outcomes.push(result.failed);
     }
     // Native yok, çalışmıyor ya da okuyamadı: zxing yedeği.
     if ((await loadBarcodeDetectorPolyfill()) && zxingBarcodeDetector) {
-      const value = await detectWith(zxingBarcodeDetector, images);
-      if (value) return value;
+      lastBarcodeDiag.paths.push('yedek');
+      const result = await detectWith(zxingBarcodeDetector, images, 'yedek');
+      if (result.value) return { value: result.value, readerFailed: false };
+      outcomes.push(result.failed);
+    } else {
+      lastBarcodeDiag.errors.push('yedek:yuklenemedi');
+      outcomes.push(true);
     }
-    return null;
+    return { value: null, readerFailed: outcomes.every(Boolean) };
+  }
+
+  function deviceSummary() {
+    const ua = navigator.userAgent || '';
+    const os = (ua.match(/iPhone OS [\d_]+|iPad; CPU OS [\d_]+|Android [\d.]+/) || ['?'])[0].replace(/_/g, '.');
+    // Öncelik sırasıyla: özel tarayıcılar UA'da "Chrome/" da içerdiği için önce onlar aranır.
+    const patterns = [/MiuiBrowser\/[\d.]+/, /SamsungBrowser\/[\d.]+/, /HuaweiBrowser\/[\d.]+/, /OPR\/\d+/, /EdgA?\/\d+/,
+      /CriOS\/\d+/, /FxiOS\/\d+/, /Firefox\/\d+/, /Chrome\/\d+/, /Version\/[\d.]+.*Safari/];
+    const hit = patterns.map((re) => ua.match(re)).find(Boolean);
+    const browser = hit ? hit[0].replace(/ Mobile\/\S+/, '') : '?';
+    return `${os} · ${browser}`;
+  }
+
+  function showBarcodeDiag() {
+    const d = lastBarcodeDiag || {};
+    const parts = [
+      deviceSummary(),
+      `okuyucu: ${(d.paths || []).join('+') || 'yok'}`,
+      d.image ? `görüntü ${d.image}` : null,
+      (d.errors || []).length ? `hata: ${[...new Set(d.errors)].join(', ')}` : null,
+    ].filter(Boolean);
+    const diag = el('scanDiag');
+    diag.textContent = `Teknik bilgi: ${parts.join(' · ')}`;
+    diag.hidden = false;
   }
 
   // Gözle karşılaştırma için 4'erli grupla gösterir (ör. "8690 5650 1755 5").
@@ -676,6 +741,7 @@
     pendingBarcode = null;
     el('confirmStep').hidden = true;
     el('scanError').hidden = true;
+    el('scanDiag').hidden = true;
     el('barcodeReaderLoading').hidden = true;
     el('manualBarcode').value = '';
 
@@ -732,9 +798,20 @@
 
     const errorEl = el('scanError');
     errorEl.hidden = true;
+    el('scanDiag').hidden = true;
 
+    // Okuma ilk seferde birkaç saniye sürebilir (yedek okuyucu yüklenir): göster ve düğmeleri kilitle.
+    const busy = el('barcodeReaderLoading');
+    busy.textContent = 'Barkod okunuyor…';
+    busy.hidden = false;
+    el('startScanBtn').disabled = true;
+    el('startGalleryBtn').disabled = true;
+
+    let readerFailed = false;
     try {
-      const rawValue = await detectBarcodeFromFile(file);
+      const result = await detectBarcodeFromFile(file);
+      readerFailed = result.readerFailed;
+      const rawValue = result.value;
       if (!rawValue) throw new Error('not_detected');
 
       pendingBarcode = rawValue;
@@ -742,13 +819,23 @@
       el('confirmBarcodeDisplay').textContent = formatBarcodeForDisplay(rawValue);
       el('captureStep').hidden = true;
       el('confirmStep').hidden = false;
-    } catch {
+    } catch (err) {
       barcodeDecodeFailures += 1;
-      errorEl.textContent = 'Barkod okunamadı — yakından, düz ve iyi ışıkta tekrar çek.';
-      errorEl.hidden = false;
-      if (barcodeDecodeFailures >= 2) {
-        el('manualEntryLinkBtn').hidden = false;
+      if (err?.message !== 'not_detected') lastBarcodeDiag.errors = [...(lastBarcodeDiag.errors || []), `goruntu:${err?.message || 'hata'}`];
+      if (readerFailed || err?.message !== 'not_detected') {
+        errorEl.textContent = 'Bu telefonda barkod okuyucu çalışmadı. Barkodu elle yazabilirsin; sorun sürerse alttaki teknik bilgiyi koordinatöre ilet.';
+        openManualEntry();
+      } else {
+        errorEl.textContent = 'Barkod okunamadı — yakından, düz ve iyi ışıkta tekrar çek.';
+        if (barcodeDecodeFailures >= 2) el('manualEntryLinkBtn').hidden = false;
       }
+      errorEl.hidden = false;
+      if (barcodeDecodeFailures >= 2 || readerFailed) showBarcodeDiag();
+    } finally {
+      busy.hidden = true;
+      busy.textContent = 'Barkod okuyucu hazırlanıyor…';
+      el('startScanBtn').disabled = false;
+      el('startGalleryBtn').disabled = false;
     }
   }
 

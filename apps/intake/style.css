@@ -216,3 +216,6 @@ button.link { background: none; color: var(--pine); font-weight: 700; padding: 8
 .time-warning { background: var(--warn-bg); color: var(--warn); border-radius: 10px; padding: 10px 12px; margin-top: 12px; font-size: 14px; }
 .time-warning p { margin: 0 0 4px; font-weight: 700; }
 .slot-card .slot-when { color: var(--muted); font-size: 12px; margin: -4px 0 8px; }
+
+/* Barkod okunamadığında gönüllünün ekran görüntüsüyle iletebileceği teknik bilgi */
+.hint.diag { font-size: 11px; color: #8a8f8c; margin-top: 4px; overflow-wrap: anywhere; }
