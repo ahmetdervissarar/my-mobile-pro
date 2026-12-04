@@ -368,8 +368,31 @@
   // derlenmiş haldedir, bu yalnız çalışma zamanı bir filtredir).
   const BARCODE_FORMATS = ['ean_13', 'ean_8'];
 
+  // Bazı Android tarayıcılarında (Xiaomi/MIUI tarayıcısı, Google Play hizmetleri eksik
+  // cihazlar vb.) window.BarcodeDetector VAR ama hiçbir şey okumuyor. Bu yüzden native
+  // dedektöre körü körüne güvenilmez: desteklenen biçimler denetlenir ve native okuyamazsa
+  // vendor edilmiş zxing yedeği de denenir. Native sınıf, yedek yüklenmeden ÖNCE saklanır.
+  const NativeBarcodeDetector = 'BarcodeDetector' in window ? window.BarcodeDetector : null;
+  let zxingBarcodeDetector = null;
+  let nativeDetectorUsablePromise = null;
+
   function hasBarcodeDetectorSupport() {
-    return 'BarcodeDetector' in window;
+    return Boolean(NativeBarcodeDetector || zxingBarcodeDetector);
+  }
+
+  function nativeDetectorUsable() {
+    if (!nativeDetectorUsablePromise) {
+      nativeDetectorUsablePromise = (async () => {
+        if (!NativeBarcodeDetector || typeof NativeBarcodeDetector.getSupportedFormats !== 'function') return false;
+        try {
+          const formats = await NativeBarcodeDetector.getSupportedFormats();
+          return Array.isArray(formats) && formats.includes('ean_13');
+        } catch {
+          return false;
+        }
+      })();
+    }
+    return nativeDetectorUsablePromise;
   }
 
   // ── iOS dahil native desteği olmayan tarayıcılar için vendor edilmiş
@@ -382,10 +405,16 @@
     if (barcodePolyfillReadyPromise) return barcodePolyfillReadyPromise;
 
     barcodePolyfillReadyPromise = new Promise((resolve, reject) => {
+      // Yedek, yalnız window.BarcodeDetector boşsa kendini kurar: native varsa geçici
+      // olarak boşaltılır, yedeğin sınıfı alınır, native geri konur.
+      if (NativeBarcodeDetector) window.BarcodeDetector = undefined;
       const script = document.createElement('script');
       script.src = 'vendor/barcode-detector.polyfill.js';
       script.onload = () => {
         try {
+          zxingBarcodeDetector = window.BarcodeDetector || null;
+          if (NativeBarcodeDetector) window.BarcodeDetector = NativeBarcodeDetector;
+          if (!zxingBarcodeDetector) throw new Error('barcode_polyfill_not_installed');
           // .wasm'ın varsayılan jsDelivr CDN yolu yerine yerel vendor
           // kopyasından okunmasını sağlar — bu olmadan devam etmek CDN'e
           // istek göndermek demektir, bu yüzden başarısızsa reddedilir.
@@ -397,7 +426,10 @@
           reject(err);
         }
       };
-      script.onerror = () => reject(new Error('barcode_polyfill_script_failed'));
+      script.onerror = () => {
+        if (NativeBarcodeDetector) window.BarcodeDetector = NativeBarcodeDetector;
+        reject(new Error('barcode_polyfill_script_failed'));
+      };
       document.head.appendChild(script);
     }).then(
       () => true,
@@ -407,11 +439,63 @@
     return barcodePolyfillReadyPromise;
   }
 
+  /**
+   * Telefon kameraları 12–50 MP fotoğraf üretir; bu boyutta okuyucular yavaşlar ya da
+   * başarısız olur. Görüntü birkaç makul boyuta küçültülüp sırayla denenir. Fotoğrafın
+   * yönü (EXIF) createImageBitmap ile düzeltilir.
+   */
+  async function barcodeImageCandidates(file) {
+    let bitmap;
+    try {
+      bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    } catch {
+      bitmap = await createImageBitmap(file); // seçeneği tanımayan eski tarayıcılar
+    }
+    const longEdge = Math.max(bitmap.width, bitmap.height);
+    const candidates = [];
+    for (const target of [1600, 2600, 1000]) {
+      const scale = Math.min(1, target / longEdge);
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      candidates.push(canvas);
+      if (scale === 1) break; // görüntü zaten küçük: tek aday yeter
+    }
+    if (typeof bitmap.close === 'function') bitmap.close();
+    return candidates;
+  }
+
+  async function detectWith(DetectorClass, images) {
+    let detector;
+    try {
+      detector = new DetectorClass({ formats: BARCODE_FORMATS });
+    } catch {
+      return null;
+    }
+    for (const image of images) {
+      try {
+        const found = await detector.detect(image);
+        if (found.length > 0 && found[0].rawValue) return found[0].rawValue;
+      } catch {
+        // Bu boyutta okunamadı; sıradaki aday denenir.
+      }
+    }
+    return null;
+  }
+
   async function detectBarcodeFromFile(file) {
-    const bitmap = await createImageBitmap(file);
-    const detector = new window.BarcodeDetector({ formats: BARCODE_FORMATS });
-    const barcodes = await detector.detect(bitmap);
-    return barcodes.length > 0 ? barcodes[0].rawValue : null;
+    const images = await barcodeImageCandidates(file);
+    if (NativeBarcodeDetector && (await nativeDetectorUsable())) {
+      const value = await detectWith(NativeBarcodeDetector, images);
+      if (value) return value;
+    }
+    // Native yok, çalışmıyor ya da okuyamadı: zxing yedeği.
+    if ((await loadBarcodeDetectorPolyfill()) && zxingBarcodeDetector) {
+      const value = await detectWith(zxingBarcodeDetector, images);
+      if (value) return value;
+    }
+    return null;
   }
 
   // Gözle karşılaştırma için 4'erli grupla gösterir (ör. "8690 5650 1755 5").
@@ -673,8 +757,11 @@
   // YÜKLENEMEZSE "bu tarayıcıda otomatik okunmuyor" mesajına ve doğrudan
   // açık elle girişe düşer (bkz. görev onayı, madde 5).
   async function initBarcodeCaptureUI() {
-    if (hasBarcodeDetectorSupport()) {
+    if (NativeBarcodeDetector) {
       el('captureStep').hidden = false;
+      // Native okuyamazsa diye yedek arka planda hazırlanır (yalnız küçük betik; okuma
+      // dosyası ilk kullanımda iner).
+      void loadBarcodeDetectorPolyfill();
       return;
     }
 
