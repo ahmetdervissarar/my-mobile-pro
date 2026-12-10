@@ -132,6 +132,10 @@ Markette zamanın azsa fotoğrafları önce telefonunun **kendi kamerasıyla**
 Gönder ekranında barkod fotoğrafının küçük resmi görünür: seçtiğin
 fotoğrafların **o ürüne** ait olduğunu kontrol et. Fotoğraflar arasında
 10 dakikadan fazla fark varsa sayfa uyarır; emin değilsen yeniden seç.
+Daha önce bir üründe kullandığın bir fotoğrafı tekrar seçersen sayfa
+"Bu fotoğrafı zaten kullandın" diye sorar (galeride silinmemiş eski
+fotoğraflar kalabilir; Google Fotoğraflar yedeği silinen fotoğrafları
+göstermeye devam edebilir).
 Yanlış ürüne bağlanan bir içindekiler fotoğrafı yanlış alerjen bilgisi
 demektir.
 

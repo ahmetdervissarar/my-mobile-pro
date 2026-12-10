@@ -69,6 +69,66 @@
   // ── Atanmış reyonlar (koordinatör belirler; yalnız yönlendirme, engel değil) ──
   const STORAGE_REYONLAR = 'intake_volunteer_reyonlar';
 
+  // ── Kullanılmış fotoğraf izleri (yalnız bu telefonda) ────────────────────
+  // Galeride eski fotoğraflar kaldığında aynı fotoğrafın yanlışlıkla yeni bir ürüne
+  // bağlanmasını önlemek için, gönderilen her fotoğrafın İZİ saklanır: içeriğin SHA-256
+  // özetinin ilk 16 baytı (fotoğrafın kendisi değil). Hiçbir şey sunucuya gitmez.
+  const STORAGE_USED_PHOTOS = 'intake_used_photos';
+  const USED_PHOTO_MAX = 3000;
+  const USED_PHOTO_DAYS = 120;
+
+  function loadUsedPhotos() {
+    try {
+      const list = JSON.parse(localStorage.getItem(STORAGE_USED_PHOTOS) || '[]');
+      return Array.isArray(list) ? list.filter((e) => e && typeof e.f === 'string' && typeof e.t === 'number') : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function rememberUsedPhotos(fingerprints) {
+    const unique = [...new Set(fingerprints.filter(Boolean))];
+    if (unique.length === 0) return;
+    const now = Date.now();
+    const cutoff = now - USED_PHOTO_DAYS * 24 * 60 * 60 * 1000;
+    const list = loadUsedPhotos().filter((e) => e.t >= cutoff && !unique.includes(e.f));
+    for (const f of unique) list.push({ f, t: now });
+    try {
+      localStorage.setItem(STORAGE_USED_PHOTOS, JSON.stringify(list.slice(-USED_PHOTO_MAX)));
+    } catch {
+      // Depolama doluysa iz tutulamaz; akış durmaz.
+    }
+  }
+
+  async function photoFingerprint(file) {
+    try {
+      if (window.crypto?.subtle) {
+        const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+        return `h:${[...new Uint8Array(digest)].slice(0, 16).map((b) => b.toString(16).padStart(2, '0')).join('')}`;
+      }
+    } catch {
+      // aşağıdaki yedeğe düş
+    }
+    return `n:${file.name}|${file.size}|${file.lastModified}`;
+  }
+
+  /**
+   * Galeriden seçilen dosya daha önce bir üründe kullanıldıysa sorar. Dönüş: { ok, fp }.
+   * ok=false: gönüllü vazgeçti, dosya kullanılmamalı.
+   */
+  async function checkNotReused(file, fromGallery) {
+    const fp = await photoFingerprint(file);
+    if (!fromGallery) return { ok: true, fp };
+    const used = loadUsedPhotos().find((e) => e.f === fp);
+    if (!used) return { ok: true, fp };
+    const ok = window.confirm(
+      `Bu fotoğrafı ${formatClock(used.t)} tarihinde bir üründe zaten kullandın. Galeride eski fotoğraflar kalmış olabilir.
+
+Yine de bu fotoğraf kullanılsın mı?`,
+    );
+    return { ok, fp };
+  }
+
   function getAssignedReyonlar() {
     try {
       const parsed = JSON.parse(localStorage.getItem(STORAGE_REYONLAR) || '[]');
@@ -800,6 +860,13 @@
     errorEl.hidden = true;
     el('scanDiag').hidden = true;
 
+    const reuse = await checkNotReused(file, fromGallery);
+    if (!reuse.ok) {
+      errorEl.textContent = 'Bu fotoğraf kullanılmadı. Galeriden bu ürünün barkod fotoğrafını seç.';
+      errorEl.hidden = false;
+      return;
+    }
+
     // Okuma ilk seferde birkaç saniye sürebilir (yedek okuyucu yüklenir): göster ve düğmeleri kilitle.
     const busy = el('barcodeReaderLoading');
     busy.textContent = 'Barkod okunuyor…';
@@ -815,7 +882,12 @@
       if (!rawValue) throw new Error('not_detected');
 
       pendingBarcode = rawValue;
-      setBarcodeCapture({ previewUrl: URL.createObjectURL(file), takenAt: photoTakenAt(file, fromGallery), fromGallery });
+      setBarcodeCapture({
+        previewUrl: URL.createObjectURL(file),
+        takenAt: photoTakenAt(file, fromGallery),
+        fromGallery,
+        fp: reuse.fp,
+      });
       el('confirmBarcodeDisplay').textContent = formatBarcodeForDisplay(rawValue);
       el('captureStep').hidden = true;
       el('confirmStep').hidden = false;
@@ -1029,6 +1101,13 @@
         const statusBadge = card.querySelector(`[data-slot-status="${slot}"]`);
         statusBadge.textContent = 'işleniyor...';
 
+        const reuse = await checkNotReused(file, fromGallery);
+        if (!reuse.ok) {
+          statusBadge.textContent = capturedPhotos[slot] ? (capturedPhotos[slot].fromGallery ? 'seçildi' : 'çekildi') : 'bekliyor';
+          statusBadge.className = `slot-status ${capturedPhotos[slot] ? 'captured' : 'pending'}`;
+          return;
+        }
+
         try {
           const blob = await resizeImageFile(file);
           if (capturedPhotos[slot]?.previewUrl) URL.revokeObjectURL(capturedPhotos[slot].previewUrl);
@@ -1037,6 +1116,7 @@
             previewUrl: URL.createObjectURL(blob),
             takenAt: photoTakenAt(file, fromGallery),
             fromGallery,
+            fp: reuse.fp,
           };
           const when = card.querySelector(`[data-slot-when="${slot}"]`);
           when.hidden = !(fromGallery && capturedPhotos[slot].takenAt);
@@ -1134,6 +1214,7 @@
     };
 
     await queueAdd(job);
+    rememberUsedPhotos([barcodeCapture?.fp, ...currentLookup.neededSlots.map((slot) => capturedPhotos[slot]?.fp)]);
     await updatePendingIndicator();
     successEl.textContent = 'Kuyruğa eklendi — bağlantı varsa birazdan gönderilecek.';
     successEl.hidden = false;
