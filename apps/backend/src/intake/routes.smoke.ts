@@ -458,7 +458,14 @@ async function withServer<T>(app: express.Express, run: (baseUrl: string) => Pro
       stats: {
         totalSubmissions: number;
         dailyTrend: unknown[];
-        volunteerBreakdown: { code: string; total: number; today: number; lastSubmissionAt: string | null }[];
+        volunteerBreakdown: {
+          code: string;
+          total: number;
+          today: number;
+          week: number;
+          complete: number;
+          lastSubmissionAt: string | null;
+        }[];
         categoryBreakdown: { category: string; total: number; recent7d: number; pending: number }[];
         localMarketBreakdown: { key: string; count: number }[];
       };
@@ -472,6 +479,26 @@ async function withServer<T>(app: express.Express, run: (baseUrl: string) => Pro
     assert.ok(mrsBreakdown, "volunteerBreakdown 'MRS-01'i içermeli");
     assert.ok(mrsBreakdown!.total >= 1);
     assert.ok(mrsBreakdown!.lastSubmissionAt, 'son kayıt zamanı dolu olmalı');
+    assert.equal(mrsBreakdown!.week, mrsBreakdown!.total, 'testteki bütün kayıtlar son 7 gündedir');
+    assert.ok(mrsBreakdown!.today >= 1 && mrsBreakdown!.complete <= mrsBreakdown!.total);
+
+    // Gün gün rapor: Türkiye günü, toplamlar kırılımla tutarlı; anahtarsız kapalı.
+    const daily = await fetch(`${baseUrl}/api/intake/admin/volunteers/MRS-01/daily?days=30`, { headers: adminHeaders });
+    assert.equal(daily.status, 200);
+    const dailyBody = (await daily.json()) as {
+      total: number;
+      complete: number;
+      daily: { date: string; total: number; complete: number }[];
+    };
+    assert.equal(dailyBody.total, mrsBreakdown!.total, 'günlük rapor toplamı kırılımla aynı olmalı');
+    assert.equal(dailyBody.complete, mrsBreakdown!.complete);
+    assert.ok(dailyBody.daily.every((d) => /^\d{4}-\d{2}-\d{2}$/.test(d.date) && d.total >= d.complete));
+    const todayTr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul' }).format(new Date());
+    assert.equal(dailyBody.daily[0].date, todayTr, 'en yeni gün üstte ve Türkiye saatine göre bugün olmalı');
+    const noAdminDaily = await fetch(`${baseUrl}/api/intake/admin/volunteers/MRS-01/daily`);
+    assert.equal(noAdminDaily.status, 401);
+    const unknownDaily = await fetch(`${baseUrl}/api/intake/admin/volunteers/RS-999/daily`, { headers: adminHeaders });
+    assert.deepEqual((await unknownDaily.json()).daily, []);
 
     // Kategori kırılımı: en az bu testte oluşturulan 'atistirmalik' kaydını içermeli.
     const atistirmalikBreakdown = statsBody.stats.categoryBreakdown.find((row) => row.category === 'atistirmalik');

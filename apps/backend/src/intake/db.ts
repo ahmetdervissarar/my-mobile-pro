@@ -111,8 +111,19 @@ export interface VolunteerBreakdownRow {
   code: string;
   total: number;
   today: number;
+  /** Son 7 gün (şu andan geriye). */
+  week: number;
+  /** Terk edilmemiş ve istenen bütün fotoğrafları gelmiş kayıtlar. */
+  complete: number;
   /** ISO zaman damgası — hiç kaydı yoksa null (teoride olmaz, byVolunteer zaten yalnız kaydı olanları listeler). */
   lastSubmissionAt: string | null;
+}
+
+export interface VolunteerDailyRow {
+  /** Türkiye saatine göre gün (YYYY-AA-GG). */
+  date: string;
+  total: number;
+  complete: number;
 }
 
 export interface AdminStats {
@@ -461,22 +472,83 @@ export function getCategoryBreakdown(): CategoryBreakdownRow[] {
 }
 
 /** Gönüllü başına toplam/bugün/son kayıt zamanı — yönetici panelindeki gönüllü tablosu için. */
+function isRowComplete(row: { requested_slots: string; received_slots: string; abandoned_at: string | null }): boolean {
+  if (row.abandoned_at) return false;
+  const requested = parseSlotList(row.requested_slots);
+  const received = parseSlotList(row.received_slots);
+  return requested.length > 0 && requested.every((slot) => received.includes(slot));
+}
+
+function parseSlotList(value: string): string[] {
+  try {
+    const parsed = JSON.parse(value) as unknown;
+    return Array.isArray(parsed) ? parsed.filter((s): s is string => typeof s === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
 export function getVolunteerBreakdown(): VolunteerBreakdownRow[] {
   const rows = requireDb()
-    .prepare(
-      `SELECT volunteer_code as code, COUNT(*) as total,
-              SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) as today,
-              MAX(created_at) as lastSubmissionAt
-       FROM submissions GROUP BY volunteer_code ORDER BY lastSubmissionAt DESC`,
-    )
-    .all(todayStartIso()) as { code: string; total: number; today: number; lastSubmissionAt: string | null }[];
+    .prepare('SELECT volunteer_code, created_at, requested_slots, received_slots, abandoned_at FROM submissions')
+    .all() as {
+    volunteer_code: string;
+    created_at: string;
+    requested_slots: string;
+    received_slots: string;
+    abandoned_at: string | null;
+  }[];
+  const todayStart = todayStartIso();
+  const weekStart = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+  const byCode = new Map<string, VolunteerBreakdownRow>();
+  for (const row of rows) {
+    const entry = byCode.get(row.volunteer_code) ?? {
+      code: row.volunteer_code,
+      total: 0,
+      today: 0,
+      week: 0,
+      complete: 0,
+      lastSubmissionAt: null,
+    };
+    entry.total += 1;
+    if (row.created_at >= todayStart) entry.today += 1;
+    if (row.created_at >= weekStart) entry.week += 1;
+    if (isRowComplete(row)) entry.complete += 1;
+    if (!entry.lastSubmissionAt || row.created_at > entry.lastSubmissionAt) entry.lastSubmissionAt = row.created_at;
+    byCode.set(row.volunteer_code, entry);
+  }
+  return [...byCode.values()].sort((a, b) => (b.lastSubmissionAt ?? '').localeCompare(a.lastSubmissionAt ?? ''));
+}
 
-  return rows.map((row) => ({
-    code: row.code,
-    total: row.total,
-    today: row.today,
-    lastSubmissionAt: row.lastSubmissionAt,
-  }));
+const ISTANBUL_DAY = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Europe/Istanbul',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+/** Bir gönüllünün gün gün kayıt sayısı (Türkiye saatine göre), en yeni gün üstte; yalnız kaydı olan günler. */
+export function getVolunteerDailyReport(volunteerCode: string, days: number): VolunteerDailyRow[] {
+  const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+  const rows = requireDb()
+    .prepare(
+      'SELECT created_at, requested_slots, received_slots, abandoned_at FROM submissions WHERE volunteer_code = ? AND created_at >= ?',
+    )
+    .all(volunteerCode, since) as {
+    created_at: string;
+    requested_slots: string;
+    received_slots: string;
+    abandoned_at: string | null;
+  }[];
+  const byDay = new Map<string, VolunteerDailyRow>();
+  for (const row of rows) {
+    const date = ISTANBUL_DAY.format(new Date(row.created_at));
+    const entry = byDay.get(date) ?? { date, total: 0, complete: 0 };
+    entry.total += 1;
+    if (isRowComplete(row)) entry.complete += 1;
+    byDay.set(date, entry);
+  }
+  return [...byDay.values()].sort((a, b) => b.date.localeCompare(a.date));
 }
 
 /** Son N kayıt (en yeniden en eskiye) — yönetici panelindeki "son kayıtlar" listesi için. */

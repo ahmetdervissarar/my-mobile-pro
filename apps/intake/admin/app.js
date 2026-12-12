@@ -175,15 +175,62 @@
   function renderVolunteerTable(rows) {
     const tbody = el('volunteerTable').querySelector('tbody');
     if (!rows || rows.length === 0) {
-      renderEmptyRow(tbody, 4, 'Henüz kayıt yok.');
+      renderEmptyRow(tbody, 6, 'Henüz kayıt yok.');
       return;
     }
-    tbody.innerHTML = rows
-      .map(
-        (row) =>
-          `<tr><td>${escapeHtml(row.code)}</td><td>${row.total}</td><td>${row.today}</td><td>${formatDateTime(row.lastSubmissionAt)}</td></tr>`,
-      )
-      .join('');
+    tbody.innerHTML = '';
+    for (const row of rows) {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td><button type="button" class="code-link" aria-expanded="false">${escapeHtml(row.code)}</button></td><td>${row.today}</td><td>${row.week ?? '—'}</td><td>${row.total}</td><td>${row.complete ?? '—'}</td><td>${formatDateTime(row.lastSubmissionAt)}</td>`;
+      tbody.appendChild(tr);
+      tr.querySelector('.code-link').addEventListener('click', (event) => void toggleDailyReport(tr, row.code, event.currentTarget));
+    }
+  }
+
+  /** Gönüllü koduna tıklanınca altına gün gün rapor açar/kapatır. */
+  async function toggleDailyReport(tr, code, button) {
+    const existing = tr.nextElementSibling;
+    if (existing && existing.classList.contains('daily-row')) {
+      existing.remove();
+      button.setAttribute('aria-expanded', 'false');
+      return;
+    }
+    button.setAttribute('aria-expanded', 'true');
+    const detail = document.createElement('tr');
+    detail.className = 'daily-row';
+    detail.innerHTML = '<td colspan="6"><p class="hint">Yükleniyor…</p></td>';
+    tr.after(detail);
+    const cell = detail.querySelector('td');
+    try {
+      const response = await adminFetch(`/volunteers/${encodeURIComponent(code)}/daily?days=90`);
+      const body = await response.json();
+      if (!response.ok) {
+        cell.innerHTML = '<p class="error">Rapor alınamadı.</p>';
+        return;
+      }
+      if (body.daily.length === 0) {
+        cell.innerHTML = `<p class="hint">${escapeHtml(code)}: son 90 günde kayıt yok.</p>`;
+        return;
+      }
+      const dayFormat = new Intl.DateTimeFormat('tr-TR', { day: '2-digit', month: 'long', year: 'numeric', weekday: 'long' });
+      const lines = body.daily
+        .map((d) => {
+          const [y, m, day] = d.date.split('-').map(Number);
+          const label = dayFormat.format(new Date(Date.UTC(y, m - 1, day, 12)));
+          return `<tr><td>${escapeHtml(label)}</td><td>${d.total}</td><td>${d.complete}</td></tr>`;
+        })
+        .join('');
+      cell.innerHTML = `
+        <div class="daily-report">
+          <p><strong>${escapeHtml(code)}</strong> — son 90 gün: ${body.total} ürün, ${body.complete} tamamlanmış, ${body.daily.length} gün</p>
+          <table class="daily-table">
+            <thead><tr><th>Gün</th><th>Ürün</th><th>Tamamlanmış</th></tr></thead>
+            <tbody>${lines}</tbody>
+          </table>
+        </div>`;
+    } catch {
+      cell.innerHTML = '<p class="error">Bağlantı kurulamadı.</p>';
+    }
   }
 
   function renderCategoryTable(rows, categoryOptions) {

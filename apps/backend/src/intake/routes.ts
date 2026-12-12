@@ -33,6 +33,7 @@ import {
   getRecentSubmissions,
   getSubmissionById,
   getTotalSubmissionCount,
+  getVolunteerDailyReport,
   getVolunteerProgress,
   getVolunteerSubmissions,
   getVolunteerWeekCount,
@@ -369,6 +370,21 @@ export function createIntakeRouter(options: CreateIntakeRouterOptions = {}): Rou
     } catch (err) {
       if (!volunteerWriteError(err, res)) throw err;
     }
+  });
+
+  // Gönüllünün gün gün raporu (Türkiye saatine göre; yalnız kaydı olan günler).
+  router.get('/admin/volunteers/:code/daily', requireAdminAuth, (req, res) => {
+    const code = String(req.params.code);
+    const days = Math.min(Math.max(Number(req.query.days) || 90, 1), 366);
+    const report = getVolunteerDailyReport(code, days);
+    res.json({
+      ok: true,
+      code,
+      days,
+      total: report.reduce((sum, row) => sum + row.total, 0),
+      complete: report.reduce((sum, row) => sum + row.complete, 0),
+      daily: report,
+    });
   });
 
   // Şifre sıfırlama: yeni geçici anahtar yalnız bu yanıtta bir kez döner.

@@ -83,7 +83,7 @@
   }
 
   function renderTable(volunteers) {
-    const tbody = el('volunteerTable').querySelector('tbody');
+    const tbody = el('volunteerAdminTable').querySelector('tbody');
     if (volunteers.length === 0) {
       tbody.innerHTML = '<tr class="empty-row"><td colspan="4">Henüz gönüllü yok.</td></tr>';
       return;
