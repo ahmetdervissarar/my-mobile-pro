@@ -809,7 +809,8 @@ Yine de bu fotoğraf kullanılsın mı?`,
     el('captureStep').hidden = !supported;
     if (supported) {
       el('manualEntryWrap').hidden = true;
-      el('manualEntryLinkBtn').hidden = true;
+      // "Barkodu elle gir" her zaman görünür: okunmayan barkodda gönüllü beklemek zorunda kalmasın.
+      el('manualEntryLinkBtn').hidden = false;
     }
   }
 
@@ -898,8 +899,8 @@ Yine de bu fotoğraf kullanılsın mı?`,
         errorEl.textContent = 'Bu telefonda barkod okuyucu çalışmadı. Barkodu elle yazabilirsin; sorun sürerse alttaki teknik bilgiyi koordinatöre ilet.';
         openManualEntry();
       } else {
-        errorEl.textContent = 'Barkod okunamadı — yakından, düz ve iyi ışıkta tekrar çek.';
-        if (barcodeDecodeFailures >= 2) el('manualEntryLinkBtn').hidden = false;
+        errorEl.textContent = 'Barkod okunamadı — yakından, düz ve iyi ışıkta tekrar çek ya da "Barkodu elle gir"e dokun.';
+        if (el('manualEntryWrap').hidden) el('manualEntryLinkBtn').hidden = false;
       }
       errorEl.hidden = false;
       if (barcodeDecodeFailures >= 2 || readerFailed) showBarcodeDiag();
@@ -978,6 +979,22 @@ Yine de bu fotoğraf kullanılsın mı?`,
       showScreen('scan');
       resetScanState();
     });
+
+    // Sonuç ekranındaki ürün elindeki ürün değilse: barkodu düzeltmek için elle giriş,
+    // yanlış barkod kutuda hazır gelir; önceki barkod fotoğrafı unutulur.
+    el('wrongProductBtn').addEventListener('click', () => {
+      const previous = currentLookup?.barcode || '';
+      setBarcodeCapture(null);
+      showScreen('scan');
+      resetScanState();
+      openManualEntry();
+      const input = el('manualBarcode');
+      input.value = previous;
+      const errorEl = el('scanError');
+      errorEl.textContent = 'Barkodu paketteki numarayla karşılaştırıp düzelt ve "Ara"ya bas. Ya da barkodu yeniden çek.';
+      errorEl.hidden = false;
+      input.focus();
+    });
   }
 
   let currentLookup = null; // { barcode, status, neededSlots, ... }
@@ -1015,6 +1032,9 @@ Yine de bu fotoğraf kullanılsın mı?`,
     const statusEl = el('resultStatus');
     const captureForm = el('captureForm');
     statusEl.className = `result-status ${currentLookup.status}`;
+    el('wrongProductHint').textContent = currentLookup.productName
+      ? `Elindeki ürün "${currentLookup.productName}" değilse barkod yanlış okunmuş ya da yazılmış olabilir.`
+      : 'Barkod numarası paketteki numarayla aynı değilse düzelt.';
 
     if (currentLookup.status === 'duplicate') {
       const date = currentLookup.collectedAt ? new Date(currentLookup.collectedAt).toLocaleString('tr-TR') : '?';
@@ -1059,6 +1079,7 @@ Yine de bu fotoğraf kullanılsın mı?`,
       thumbWrap.hidden = false;
     } else {
       thumbWrap.hidden = true;
+      el('barcodeThumb').removeAttribute('src'); // önceki ürünün resmi kalmasın
     }
     el('timeWarningAck').checked = false;
     renderSlots(currentLookup.neededSlots);

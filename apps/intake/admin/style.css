@@ -1,5 +1,7 @@
 * { box-sizing: border-box; }
 
+[hidden] { display: none !important; }
+
 :root {
   --ink: #f0f0f0;
   --muted: #9a9a9a;

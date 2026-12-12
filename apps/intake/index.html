@@ -104,7 +104,7 @@
           <button id="manualLookupBtn" class="primary">Ara</button>
         </div>
       </div>
-      <button id="manualEntryLinkBtn" class="link" hidden>Barkodu elle gir</button>
+      <button id="manualEntryLinkBtn" class="link">Barkodu elle gir</button>
 
       <div id="pendingIndicator" class="pending-indicator" hidden></div>
     </section>
@@ -113,6 +113,10 @@
     <section id="screen-result" class="screen" hidden>
       <button id="backToScanBtn" class="link">‹ Yeni barkod</button>
       <div id="resultStatus" class="result-status"></div>
+      <div id="wrongProductWrap" class="wrong-product">
+        <p class="hint" id="wrongProductHint">Elindeki ürün bu değilse barkod yanlış okunmuş ya da yazılmış olabilir.</p>
+        <button id="wrongProductBtn" class="secondary" type="button">Bu ürün değil — barkodu değiştir</button>
+      </div>
 
       <div id="captureForm" hidden>
         <label for="categorySelect">Kategori</label>

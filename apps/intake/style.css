@@ -1,5 +1,8 @@
 * { box-sizing: border-box; }
 
+/* "hidden" özniteliği, display tanımlı sınıflarda da (ör. .barcode-thumb { display: flex }) her zaman gizlesin. */
+[hidden] { display: none !important; }
+
 :root {
   --ink: #1b1b1b;
   --muted: #6b6b6b;
@@ -219,3 +222,8 @@ button.link { background: none; color: var(--pine); font-weight: 700; padding: 8
 
 /* Barkod okunamadığında gönüllünün ekran görüntüsüyle iletebileceği teknik bilgi */
 .hint.diag { font-size: 11px; color: #8a8f8c; margin-top: 4px; overflow-wrap: anywhere; }
+
+/* Sonuç ekranı: yanlış ürün çıkışı */
+.wrong-product { margin: 8px 0 4px; }
+.wrong-product .hint { margin: 0 0 4px; }
+.wrong-product button { margin-top: 0; }
