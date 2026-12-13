@@ -227,3 +227,10 @@ button.link { background: none; color: var(--pine); font-weight: 700; padding: 8
 .wrong-product { margin: 8px 0 4px; }
 .wrong-product .hint { margin: 0 0 4px; }
 .wrong-product button { margin-top: 0; }
+
+/* Uzun etiket: devam parçaları */
+.slot-parts { display: flex; flex-direction: column; gap: 12px; }
+.slot-parts:empty { display: none; }
+.part-add { margin: -4px 0 4px; text-align: left; }
+.part-remove { margin-top: 6px; font-size: 13px; }
+.part-hint { margin: -2px 0 8px; }

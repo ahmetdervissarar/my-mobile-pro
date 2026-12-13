@@ -222,7 +222,8 @@ Yine de bu fotoğraf kullanılsın mı?`,
 
   // ── IndexedDB kuyruğu ─────────────────────────────────────────────────
   // Her iş (job): { id (auto), barcode, marketChain, marketChainOther, city,
-  //   category, clientCreatedAt, requestedSlots: string[], photos: {slot: Blob},
+  //   category, clientCreatedAt, requestedSlots: string[], extraSlots: string[] (devam
+  //   parçaları, isteğe bağlı), photos: {slot: Blob},
   //   submissionId: string|null, uploadedSlots: string[], lastError: string|null }
   const DB_NAME = 'rafskoru-intake-queue';
   const STORE_NAME = 'jobs';
@@ -337,7 +338,7 @@ Yine de bu fotoğraf kullanılsın mı?`,
           }
 
           let allUploaded = true;
-          for (const slot of job.requestedSlots) {
+          for (const slot of [...job.requestedSlots, ...(job.extraSlots || [])]) {
             if (job.uploadedSlots.includes(slot)) continue;
             const blob = job.photos[slot];
             if (!blob) {
@@ -1087,84 +1088,159 @@ Yine de bu fotoğraf kullanılsın mı?`,
     updateSubmitButtonState();
   }
 
+  // Uzun içindekiler / besin tablosu: aynı metnin 2. ve 3. parçası (isteğe bağlı).
+  const CONTINUATION_SLOTS = { ingredients: ['ingredients_2', 'ingredients_3'], nutrition: ['nutrition_2', 'nutrition_3'] };
+
+  function slotBase(slot) {
+    return String(slot).split('_')[0];
+  }
+
+  function slotLabel(slot) {
+    const [base, part] = String(slot).split('_');
+    const name = SLOT_LABELS[base] || base;
+    return part ? `${name} — devamı (${part}. fotoğraf)` : name;
+  }
+
+  /** Bu ürün için seçilmiş bütün fotoğraf yuvaları: istenen bölümler + onların devam parçaları, sırayla. */
+  function capturedSlotsInOrder() {
+    const order = [];
+    for (const slot of currentLookup?.neededSlots || []) {
+      order.push(slot);
+      for (const extra of CONTINUATION_SLOTS[slot] || []) order.push(extra);
+    }
+    return order.filter((slot) => capturedPhotos[slot]);
+  }
+
+  function buildSlotCard(slot, { removable = false, onRemove = null } = {}) {
+    const card = document.createElement('div');
+    card.className = 'slot-card';
+    card.dataset.slotCard = slot;
+    const partHint = slot.includes('_')
+      ? '<p class="hint part-hint">Önceki fotoğrafın son satırı bu karede de görünsün; okuyucu iki kareyi böyle birleştirir.</p>'
+      : '';
+    card.innerHTML = `
+      <div class="slot-title">
+        <span>${slotLabel(slot)}</span>
+        <span class="slot-status pending" data-slot-status="${slot}">bekliyor</span>
+      </div>
+      ${partHint}
+      <p class="slot-when" data-slot-when="${slot}" hidden></p>
+      <input type="file" accept="image/*" capture="environment" data-slot-input="${slot}" />
+      <input type="file" accept="image/*" data-slot-gallery="${slot}" />
+      <div class="slot-btns">
+        <button type="button" class="secondary slot-capture-btn" data-slot-btn="${slot}">Fotoğraf çek</button>
+        <button type="button" class="secondary slot-capture-btn" data-slot-gallery-btn="${slot}">Galeriden seç</button>
+      </div>
+      ${removable ? `<button type="button" class="link part-remove" data-slot-remove="${slot}">Bu devam fotoğrafını kaldır</button>` : ''}
+    `;
+
+    const input = card.querySelector(`[data-slot-input="${slot}"]`);
+    const galleryInput = card.querySelector(`[data-slot-gallery="${slot}"]`);
+    card.querySelector(`[data-slot-btn="${slot}"]`).addEventListener('click', () => input.click());
+    card.querySelector(`[data-slot-gallery-btn="${slot}"]`).addEventListener('click', () => galleryInput.click());
+    if (removable) {
+      card.querySelector(`[data-slot-remove="${slot}"]`).addEventListener('click', () => {
+        if (capturedPhotos[slot]?.previewUrl) URL.revokeObjectURL(capturedPhotos[slot].previewUrl);
+        delete capturedPhotos[slot];
+        card.remove();
+        if (onRemove) onRemove();
+        updateTimeWarning();
+        updateSubmitButtonState();
+      });
+    }
+
+    const onPicked = async (sourceInput, fromGallery) => {
+      const file = sourceInput.files[0];
+      sourceInput.value = '';
+      if (!file) return;
+
+      const statusBadge = card.querySelector(`[data-slot-status="${slot}"]`);
+      statusBadge.textContent = 'işleniyor...';
+
+      const reuse = await checkNotReused(file, fromGallery);
+      if (!reuse.ok) {
+        statusBadge.textContent = capturedPhotos[slot] ? (capturedPhotos[slot].fromGallery ? 'seçildi' : 'çekildi') : 'bekliyor';
+        statusBadge.className = `slot-status ${capturedPhotos[slot] ? 'captured' : 'pending'}`;
+        return;
+      }
+
+      try {
+        const blob = await resizeImageFile(file);
+        if (capturedPhotos[slot]?.previewUrl) URL.revokeObjectURL(capturedPhotos[slot].previewUrl);
+        capturedPhotos[slot] = {
+          blob,
+          previewUrl: URL.createObjectURL(blob),
+          takenAt: photoTakenAt(file, fromGallery),
+          fromGallery,
+          fp: reuse.fp,
+        };
+        const when = card.querySelector(`[data-slot-when="${slot}"]`);
+        when.hidden = !(fromGallery && capturedPhotos[slot].takenAt);
+        if (!when.hidden) when.textContent = `Çekim: ${formatClock(capturedPhotos[slot].takenAt)}`;
+
+        let preview = card.querySelector('img.slot-preview');
+        if (!preview) {
+          preview = document.createElement('img');
+          preview.className = 'slot-preview';
+          card.insertBefore(preview, card.firstChild);
+        }
+        preview.src = capturedPhotos[slot].previewUrl;
+
+        statusBadge.textContent = fromGallery ? 'seçildi' : 'çekildi';
+        statusBadge.className = 'slot-status captured';
+        card.querySelector(`[data-slot-btn="${slot}"]`).textContent = 'Yeniden çek';
+        card.querySelector(`[data-slot-gallery-btn="${slot}"]`).textContent = 'Başka seç';
+        card.dispatchEvent(new CustomEvent('slot-captured', { bubbles: true }));
+      } catch {
+        statusBadge.textContent = 'hata — tekrar dene';
+        statusBadge.className = 'slot-status error';
+      }
+
+      updateTimeWarning();
+      updateSubmitButtonState();
+    };
+    input.addEventListener('change', () => void onPicked(input, false));
+    galleryInput.addEventListener('change', () => void onPicked(galleryInput, true));
+    return card;
+  }
+
   function renderSlots(slots) {
     const wrap = el('slotsWrap');
     wrap.innerHTML = '';
 
     for (const slot of slots) {
-      const card = document.createElement('div');
-      card.className = 'slot-card';
-      card.innerHTML = `
-        <div class="slot-title">
-          <span>${SLOT_LABELS[slot] || slot}</span>
-          <span class="slot-status pending" data-slot-status="${slot}">bekliyor</span>
-        </div>
-        <p class="slot-when" data-slot-when="${slot}" hidden></p>
-        <input type="file" accept="image/*" capture="environment" data-slot-input="${slot}" />
-        <input type="file" accept="image/*" data-slot-gallery="${slot}" />
-        <div class="slot-btns">
-          <button type="button" class="secondary slot-capture-btn" data-slot-btn="${slot}">Fotoğraf çek</button>
-          <button type="button" class="secondary slot-capture-btn" data-slot-gallery-btn="${slot}">Galeriden seç</button>
-        </div>
-      `;
+      const card = buildSlotCard(slot);
       wrap.appendChild(card);
 
-      const input = card.querySelector(`[data-slot-input="${slot}"]`);
-      const galleryInput = card.querySelector(`[data-slot-gallery="${slot}"]`);
-      card.querySelector(`[data-slot-btn="${slot}"]`).addEventListener('click', () => input.click());
-      card.querySelector(`[data-slot-gallery-btn="${slot}"]`).addEventListener('click', () => galleryInput.click());
+      const extras = CONTINUATION_SLOTS[slot];
+      if (!extras) continue;
 
-      const onPicked = async (sourceInput, fromGallery) => {
-        const file = sourceInput.files[0];
-        sourceInput.value = '';
-        if (!file) return;
+      // Devam parçaları: ilk fotoğraf seçildikten sonra "Devamını ekle" görünür; en fazla 3 fotoğraf.
+      const parts = document.createElement('div');
+      parts.className = 'slot-parts';
+      const addBtn = document.createElement('button');
+      addBtn.type = 'button';
+      addBtn.className = 'link part-add';
+      addBtn.textContent = '+ Devamını ekle (yazı tek kareye sığmadıysa)';
+      addBtn.hidden = true;
+      wrap.appendChild(parts);
+      wrap.appendChild(addBtn);
 
-        const statusBadge = card.querySelector(`[data-slot-status="${slot}"]`);
-        statusBadge.textContent = 'işleniyor...';
-
-        const reuse = await checkNotReused(file, fromGallery);
-        if (!reuse.ok) {
-          statusBadge.textContent = capturedPhotos[slot] ? (capturedPhotos[slot].fromGallery ? 'seçildi' : 'çekildi') : 'bekliyor';
-          statusBadge.className = `slot-status ${capturedPhotos[slot] ? 'captured' : 'pending'}`;
-          return;
-        }
-
-        try {
-          const blob = await resizeImageFile(file);
-          if (capturedPhotos[slot]?.previewUrl) URL.revokeObjectURL(capturedPhotos[slot].previewUrl);
-          capturedPhotos[slot] = {
-            blob,
-            previewUrl: URL.createObjectURL(blob),
-            takenAt: photoTakenAt(file, fromGallery),
-            fromGallery,
-            fp: reuse.fp,
-          };
-          const when = card.querySelector(`[data-slot-when="${slot}"]`);
-          when.hidden = !(fromGallery && capturedPhotos[slot].takenAt);
-          if (!when.hidden) when.textContent = `Çekim: ${formatClock(capturedPhotos[slot].takenAt)}`;
-
-          let preview = card.querySelector('img.slot-preview');
-          if (!preview) {
-            preview = document.createElement('img');
-            preview.className = 'slot-preview';
-            card.insertBefore(preview, card.firstChild);
-          }
-          preview.src = capturedPhotos[slot].previewUrl;
-
-          statusBadge.textContent = fromGallery ? 'seçildi' : 'çekildi';
-          statusBadge.className = 'slot-status captured';
-          card.querySelector(`[data-slot-btn="${slot}"]`).textContent = 'Yeniden çek';
-          card.querySelector(`[data-slot-gallery-btn="${slot}"]`).textContent = 'Başka seç';
-        } catch {
-          statusBadge.textContent = 'hata — tekrar dene';
-          statusBadge.className = 'slot-status error';
-        }
-
-        updateTimeWarning();
-        updateSubmitButtonState();
+      const refresh = () => {
+        const present = extras.filter((extra) => parts.querySelector(`[data-slot-card="${extra}"]`));
+        addBtn.hidden = !capturedPhotos[slot] || present.length >= extras.length;
+        // Yalnız son devam parçası kaldırılabilir (sıra bozulmasın).
+        parts.querySelectorAll('.part-remove').forEach((btn, index, all) => {
+          btn.hidden = index !== all.length - 1;
+        });
       };
-      input.addEventListener('change', () => void onPicked(input, false));
-      galleryInput.addEventListener('change', () => void onPicked(galleryInput, true));
+      card.addEventListener('slot-captured', refresh);
+      addBtn.addEventListener('click', () => {
+        const next = extras.find((extra) => !parts.querySelector(`[data-slot-card="${extra}"]`));
+        if (!next) return;
+        parts.appendChild(buildSlotCard(next, { removable: true, onRemove: refresh }));
+        refresh();
+      });
     }
   }
 
@@ -1176,7 +1252,7 @@ Yine de bu fotoğraf kullanılsın mı?`,
   function photoTimes() {
     const times = [];
     if (barcodeCapture?.takenAt) times.push(barcodeCapture.takenAt);
-    for (const slot of currentLookup?.neededSlots || []) {
+    for (const slot of capturedSlotsInOrder()) {
       if (capturedPhotos[slot]?.takenAt) times.push(capturedPhotos[slot].takenAt);
     }
     return times;
@@ -1217,7 +1293,10 @@ Yine de bu fotoğraf kullanılsın mı?`,
     const session = getSession();
     const category = el('categorySelect').value;
     const photos = {};
-    for (const slot of currentLookup.neededSlots) photos[slot] = capturedPhotos[slot].blob;
+    const ordered = capturedSlotsInOrder();
+    for (const slot of ordered) photos[slot] = capturedPhotos[slot].blob;
+    // Devam parçaları (ingredients_2 vb.) isteğe bağlıdır; istenen bölümlerden sonra gönderilir.
+    const extraSlots = ordered.filter((slot) => !currentLookup.neededSlots.includes(slot));
 
     const job = {
       barcode: currentLookup.barcode,
@@ -1228,6 +1307,7 @@ Yine de bu fotoğraf kullanılsın mı?`,
       // Evden yüklemede gözlem zamanı, bilinen en erken çekim anıdır (galeri); yoksa şimdi.
       clientCreatedAt: new Date(Math.min(Date.now(), ...photoTimes())).toISOString(),
       requestedSlots: currentLookup.neededSlots,
+      extraSlots,
       photos,
       submissionId: null,
       uploadedSlots: [],
@@ -1235,7 +1315,7 @@ Yine de bu fotoğraf kullanılsın mı?`,
     };
 
     await queueAdd(job);
-    rememberUsedPhotos([barcodeCapture?.fp, ...currentLookup.neededSlots.map((slot) => capturedPhotos[slot]?.fp)]);
+    rememberUsedPhotos([barcodeCapture?.fp, ...ordered.map((slot) => capturedPhotos[slot]?.fp)]);
     await updatePendingIndicator();
     successEl.textContent = 'Kuyruğa eklendi — bağlantı varsa birazdan gönderilecek.';
     successEl.hidden = false;

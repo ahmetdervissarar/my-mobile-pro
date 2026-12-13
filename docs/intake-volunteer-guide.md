@@ -107,6 +107,13 @@ Her fotoğraf için "Fotoğraf çek"e bas — telefonunun kamerası açılır.
 Fotoğrafın net ve okunaklı olmasına dikkat et (özellikle içindekiler ve
 besin tablosu — bulanık olursa kullanılamaz).
 
+**Uzun etiket tek kareye sığmıyorsa** (kavisli paket, dondurma kabı gibi):
+içindekiler ya da besin tablosunun ilk fotoğrafını listenin **başından**
+çek, sonra kartın altındaki **"+ Devamını ekle"** ile kalan kısmı çek (en
+fazla 3 fotoğraf). İki fotoğraf **biraz üst üste binsin**: ilk karenin son
+satırı ikinci karede de görünsün. Fazla fotoğrafı "Bu devam fotoğrafını
+kaldır" ile silebilirsin.
+
 **⚠️ Fotoğraflarda insan olmamalı.** Yalnızca ürünü, içindekiler
 bölümünü ve besin tablosunu çek — çevredeki insanları kadraja alma.
 

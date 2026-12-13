@@ -15,7 +15,15 @@
   const STORAGE_KEY = 'intake_admin_key';
   const ADMIN_KEY_HEADER = 'x-intake-admin-key';
   const LOCAL_MARKET_CHAIN_KEY = 'yerel';
-  const SLOT_LABELS = { front: 'Ön yüz', ingredients: 'İçindekiler', nutrition: 'Besin tablosu' };
+  const SLOT_LABELS = {
+    front: 'Ön yüz',
+    ingredients: 'İçindekiler',
+    ingredients_2: 'İçindekiler (2)',
+    ingredients_3: 'İçindekiler (3)',
+    nutrition: 'Besin tablosu',
+    nutrition_2: 'Besin tablosu (2)',
+    nutrition_3: 'Besin tablosu (3)',
+  };
 
   const el = (id) => document.getElementById(id);
   const screens = { login: el('screen-login'), panel: el('screen-panel') };

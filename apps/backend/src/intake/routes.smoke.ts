@@ -787,6 +787,25 @@ async function withServer<T>(app: express.Express, run: (baseUrl: string) => Pro
     assert.equal(newPing.status, 200);
     assert.equal((await newPing.json()).mustChangePassword, false);
 
+    // Uzun etiket devam parçaları: yalnız istenen bölüm için kabul; tamamlanma değişmez.
+    const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46]);
+    const putPhoto = (slot: string) =>
+      fetch(`${baseUrl}/api/intake/submissions/${mine.id}/photos/${slot}`, {
+        method: 'PUT',
+        headers: { ...as('Yeni-Sifre-123'), 'Content-Type': 'image/jpeg' },
+        body: jpeg,
+      });
+    const extraOk = await putPhoto('ingredients_2');
+    assert.equal(extraOk.status, 200, 'istenen bölümün devam parçası kabul edilmeli');
+    assert.ok(((await extraOk.json()) as { receivedSlots: string[] }).receivedSlots.includes('ingredients_2'));
+    const extraNotRequested = await putPhoto('nutrition_2');
+    assert.equal(extraNotRequested.status, 400, 'istenmeyen bölümün devam parçası reddedilmeli');
+    assert.equal((await extraNotRequested.json()).error, 'slot_not_requested');
+    for (const bad of ['front_2', 'ingredients_4', 'ingredients_', '__proto__']) {
+      const response = await putPhoto(bad);
+      assert.equal(response.status, 400, `${bad} geçersiz slot olmalı`);
+    }
+
     // Kendi kayıtları: yalnız bu gönüllünün kaydı; market/şehir/kod dönmez.
     const list = await fetch(`${baseUrl}/api/intake/account/submissions`, { headers: as('Yeni-Sifre-123') });
     assert.equal(list.status, 200);

@@ -237,10 +237,16 @@
       return;
     }
     container.innerHTML = '';
+    // Aynı bölümün birden çok fotoğrafı (uzun etiket parçaları) "1/2, 2/2" diye numaralanır.
+    const slotTotals = {};
+    for (const photo of photos) slotTotals[photo.slot] = (slotTotals[photo.slot] || 0) + 1;
+    const slotSeen = {};
     for (const photo of photos) {
       const figure = document.createElement('figure');
       const caption = document.createElement('figcaption');
-      caption.textContent = SLOT_LABELS[photo.slot] || photo.slot;
+      slotSeen[photo.slot] = (slotSeen[photo.slot] || 0) + 1;
+      const label = SLOT_LABELS[photo.slot] || photo.slot;
+      caption.textContent = slotTotals[photo.slot] > 1 ? `${label} ${slotSeen[photo.slot]}/${slotTotals[photo.slot]}` : label;
       figure.appendChild(caption);
       try {
         const response = await labelFetch(`/candidates/${encodeURIComponent(id)}/photos/${photo.index}`);

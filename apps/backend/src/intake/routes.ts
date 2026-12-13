@@ -60,8 +60,19 @@ import {
 } from './volunteers.js';
 
 const PHOTO_SLOTS: IntakePhotoSlot[] = ['front', 'ingredients', 'nutrition'];
+/**
+ * Uzun içindekiler/besin tablosu için isteğe bağlı devam fotoğrafları (aynı metnin
+ * 2. ve 3. parçası). Yalnız temel bölüm bu kayıtta istenmişse kabul edilir; tamamlanma
+ * yine yalnız temel bölümlere göre sayılır.
+ */
+const EXTRA_PHOTO_SLOTS = new Map<string, IntakePhotoSlot>([
+  ['ingredients_2', 'ingredients'],
+  ['ingredients_3', 'ingredients'],
+  ['nutrition_2', 'nutrition'],
+  ['nutrition_3', 'nutrition'],
+]);
 /** submissionId (UUID) + '-' + slot + uzantı — istemciden gelen serbest bir yol DEĞİL. */
-const PHOTO_FILENAME_PATTERN = /^[0-9a-f-]+-(front|ingredients|nutrition)\.(jpg|png)$/;
+const PHOTO_FILENAME_PATTERN = /^[0-9a-f-]+-(front|ingredients(_[23])?|nutrition(_[23])?)\.(jpg|png)$/;
 
 export interface CreateIntakeRouterOptions {
   /** Yalnız testler için — production'da her zaman config.ts'in gerçek yolu kullanılır. */
@@ -277,7 +288,10 @@ export function createIntakeRouter(options: CreateIntakeRouterOptions = {}): Rou
       const id = String(req.params.id);
       const slot = String(req.params.slot);
 
-      if (!PHOTO_SLOTS.includes(slot as IntakePhotoSlot)) {
+      const baseSlot: IntakePhotoSlot | undefined = PHOTO_SLOTS.includes(slot as IntakePhotoSlot)
+        ? (slot as IntakePhotoSlot)
+        : EXTRA_PHOTO_SLOTS.get(slot);
+      if (!baseSlot) {
         res.status(400).json({ ok: false, error: 'invalid_slot' });
         return;
       }
@@ -296,7 +310,7 @@ export function createIntakeRouter(options: CreateIntakeRouterOptions = {}): Rou
         return;
       }
 
-      if (!submission.requestedSlots.includes(slot)) {
+      if (!submission.requestedSlots.includes(baseSlot)) {
         res.status(400).json({ ok: false, error: 'slot_not_requested' });
         return;
       }

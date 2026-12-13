@@ -40,6 +40,15 @@ Gönüllü partisinde kuyruk adımı yoktur. Codex'e yeni konuşmada şunu ver:
 - `npx tsx scripts/label-pipeline/sunucudan-cek.mts --ihtiyac-gonder` → yeni listeyi sunucuya
   gönderir (özet karşılaştırılır); gönüllü aracı yeni listeyi hemen kullanır.
 
+## Çok parçalı fotoğraflar
+Uzun etiketlerde gönüllü içindekiler veya besin tablosu için "Devamını ekle" ile en fazla 3
+fotoğraf gönderebilir. Parti klasöründe bunlar `ingredients.jpg`, `ingredients-2.jpg`,
+`ingredients-3.jpg` (besin tablosu için `nutrition…`) olarak sırayla durur; depoya yine
+`ingredients`/`nutrition` slotuyla, sırası korunarak girer. Okuyucular (OKUMA-TALIMATI.md ve
+label-reader kural 3a) parçaları tek metin olarak birleştirir; birleşme yerinden emin
+değillerse alanı okunamadı sayar ve ürün teyit listesine düşer. Onayda parçaları sırayla,
+birleşme yerlerine özellikle bakarak karşılaştır.
+
 ## Gizlilik
 Parti klasörüne gönüllü kodu, market ya da şehir yazılmaz; yalnız kayıt kimliği yazılır. Kimin
 çektiği bilgisi yalnız gönüllü aracının kendi veritabanında kalır. Fotoğraflarda insan varsa

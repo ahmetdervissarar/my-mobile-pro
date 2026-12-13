@@ -24,6 +24,15 @@ kendi okumana dayan.
 3. **Kısmi aktarım yok.** İçindekiler listesinin bir kısmı bile okunamıyorsa
    `ingredientsText` tamamen `null` olur — eksik bir liste, alerjen içeren bir bileşenin
    gözden kaçmasına yol açabilir.
+3a. **Aynı bölümün birden çok fotoğrafı tek metindir.** Uzun etiketlerde içindekiler veya
+   besin tablosu birden çok fotoğrafa bölünebilir; dosya adları sırayı gösterir
+   (`ingredients.jpg`, `ingredients-2.jpg`, `ingredients-3.jpg`; `nutrition.jpg`,
+   `nutrition-2.jpg` …). Bu parçaları **birlikte** oku ve metni dosya sırasıyla **tek metin**
+   olarak birleştir. İki karede tekrar eden satırı veya kelimeleri **bir kez** yaz. Birleşme
+   yerinden emin değilsen (bir satır iki karede de yok, çakışan kısım belirsiz, sıra
+   anlaşılmıyor) tahminle birleştirme: alanı `null` yap, `unreadableFields`'e ekle ve
+   `notes`'a "parçalar birleştirilemedi" yaz. Birleştirdiğin parçaları `notes`'ta belirt
+   (ör. "içindekiler 2 fotoğraftan birleştirildi").
 4. **Düzeltme yok.** Yazım hatalarını, büyük/küçük harfi, Türkçe karakterleri, parantezleri ve
    yüzdeleri etikette olduğu gibi bırak. **Noktalama ekleme:** etikette olmayan virgül, nokta veya
    ayraç koyma. Liste satır satır ya da madde işaretiyle yazılmışsa maddeleri etiketteki ayraçla

@@ -102,12 +102,22 @@ for (const r of selected) {
   const productDir = join(batchDir, r.barcode);
   mkdirSync(productDir, { recursive: true });
   const photos: unknown[] = [];
+  // Uzun etiketlerde aynı bölümün devam parçaları (ingredients_2, ingredients_3 …) temel
+  // fotoğrafın hemen ardından, sırayla aktarılır: dosya adı "ingredients-2.jpg", depo slotu
+  // yine "ingredients". Okuyucular aynı bölümün parçalarını tek metin olarak birleştirir.
+  const slotsInOrder: string[] = [];
   for (const slot of r.requestedSlots) {
+    slotsInOrder.push(slot);
+    for (const part of [2, 3]) if (r.receivedSlots.includes(`${slot}_${part}`)) slotsInOrder.push(`${slot}_${part}`);
+  }
+  for (const slot of slotsInOrder) {
+    const [base, part] = slot.split('_');
     const src = photoFile(r.id, slot);
     if (!src) { missing.push(`${r.barcode}/${slot}`); continue; }
-    const localPath = join(productDir, `${slot}.${src.endsWith('.png') ? 'png' : 'jpg'}`);
+    const fileBase = part ? `${base}-${part}` : base;
+    const localPath = join(productDir, `${fileBase}.${src.endsWith('.png') ? 'png' : 'jpg'}`);
     copyFileSync(src, localPath);
-    photos.push({ slot, ref: relative(dataDir, localPath).split('\\').join('/'), attribution: null, sourceUrl: null, localPath });
+    photos.push({ slot: base, part: part ? Number(part) : 1, ref: relative(dataDir, localPath).split('\\').join('/'), attribution: null, sourceUrl: null, localPath });
   }
   if (photos.length === 0) continue;
   manifest.push({
