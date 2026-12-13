@@ -234,3 +234,9 @@ button.link { background: none; color: var(--pine); font-weight: 700; padding: 8
 .part-add { margin: -4px 0 4px; text-align: left; }
 .part-remove { margin-top: 6px; font-size: 13px; }
 .part-hint { margin: -2px 0 8px; }
+
+/* Fotoğraf ön testi */
+.quality-warn { background: var(--warn-bg); color: var(--warn); border-radius: 8px; padding: 8px 10px; margin: 0 0 8px; font-size: 13px; }
+.quality-warn ul { margin: 0 0 4px; padding-left: 0; list-style: none; font-weight: 700; }
+.quality-warn .ack-row { margin: 6px 0 0; color: var(--ink); }
+.ack-row.completeness { margin: 0 0 8px; font-size: 13px; }

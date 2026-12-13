@@ -114,6 +114,13 @@ fazla 3 fotoğraf). İki fotoğraf **biraz üst üste binsin**: ilk karenin son
 satırı ikinci karede de görünsün. Fazla fotoğrafı "Bu devam fotoğrafını
 kaldır" ile silebilirsin.
 
+**Fotoğraf kontrolü:** Sayfa her fotoğrafı telefonda kısaca ölçer. Fotoğraf
+bulanık, çok karanlık ya da parlamalıysa kartta sarı bir uyarı çıkar;
+yeniden çekmen en iyisi. Fotoğrafa bakıp yazıların gerçekten okunduğundan
+eminsen "Kontrol ettim, yazılar okunuyor" kutusunu işaretleyip devam
+edebilirsin. İçindekiler ve besin tablosunda ayrıca "tamamı görünüyor"
+kutusu var; fotoğrafa bakmadan işaretleme.
+
 **⚠️ Fotoğraflarda insan olmamalı.** Yalnızca ürünü, içindekiler
 bölümünü ve besin tablosunu çek — çevredeki insanları kadraja alma.
 

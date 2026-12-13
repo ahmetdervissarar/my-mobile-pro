@@ -51,7 +51,7 @@ const exported = new Set<string>(
   existsSync(statePath) ? (JSON.parse(readFileSync(statePath, 'utf8')).submissionIds ?? []) : [],
 );
 
-type Row = { id: string; barcode: string; requestedSlots: string[]; receivedSlots: string[]; createdAt: string; clientCreatedAt: string; abandonedAt: string | null };
+type Row = { id: string; barcode: string; requestedSlots: string[]; receivedSlots: string[]; createdAt: string; clientCreatedAt: string; abandonedAt: string | null; photoWarnings?: Record<string, string[]> };
 const all: Row[] = intakeDb.getAllSubmissionsForExport();
 const complete = all.filter((r) => !r.abandonedAt && r.requestedSlots.length > 0 && r.requestedSlots.every((s) => r.receivedSlots.includes(s)));
 const fresh = complete.filter((r) => !exported.has(r.id)).sort((x, y) => x.createdAt.localeCompare(y.createdAt));
@@ -98,6 +98,7 @@ mkdirSync(batchDir, { recursive: true });
 
 const manifest: unknown[] = [];
 const missing: string[] = [];
+const warnedPhotos: string[] = [];
 for (const r of selected) {
   const productDir = join(batchDir, r.barcode);
   mkdirSync(productDir, { recursive: true });
@@ -117,7 +118,10 @@ for (const r of selected) {
     const fileBase = part ? `${base}-${part}` : base;
     const localPath = join(productDir, `${fileBase}.${src.endsWith('.png') ? 'png' : 'jpg'}`);
     copyFileSync(src, localPath);
-    photos.push({ slot: base, part: part ? Number(part) : 1, ref: relative(dataDir, localPath).split('\\').join('/'), attribution: null, sourceUrl: null, localPath });
+    // Telefondaki ön test uyarısına rağmen gönderildiyse (bulanık/karanlık/parlama/küçük) not düşülür.
+    const qualityWarnings = r.photoWarnings?.[slot] ?? [];
+    if (qualityWarnings.length) warnedPhotos.push(`${r.barcode}/${fileBase} (${qualityWarnings.join(',')})`);
+    photos.push({ slot: base, part: part ? Number(part) : 1, ref: relative(dataDir, localPath).split('\\').join('/'), attribution: null, sourceUrl: null, localPath, qualityWarnings });
   }
   if (photos.length === 0) continue;
   manifest.push({
@@ -143,5 +147,6 @@ writeFileSync(tmp, JSON.stringify({ guncellendi: new Date().toISOString(), submi
 renameSync(tmp, statePath);
 
 if (missing.length) console.log(`UYARI: diskte bulunamayan fotoğraf: ${missing.join(' ')}`);
+if (warnedPhotos.length) console.log(`NOT: ön test uyarısıyla gönderilmiş ${warnedPhotos.length} fotoğraf (onayda dikkat): ${warnedPhotos.join(' ')}`);
 console.log(`HAZIR: ${batchDir} — ${manifest.length} ürün.`);
 console.log('Sonraki adım: shrink-photos.ps1 → make-jobs.mjs codex → Codex okuması (GONULLU-PARTI.md).');

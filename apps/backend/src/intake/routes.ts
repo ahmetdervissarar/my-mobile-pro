@@ -38,6 +38,8 @@ import {
   getVolunteerSubmissions,
   getVolunteerWeekCount,
   markSlotReceived,
+  PHOTO_WARNINGS,
+  type PhotoWarning,
 } from './db.js';
 import { evaluateBarcodeLookup, type IntakePhotoSlot } from './lookup.js';
 import { savePhoto } from './photoStorage.js';
@@ -330,7 +332,14 @@ export function createIntakeRouter(options: CreateIntakeRouterOptions = {}): Rou
       }
 
       savePhoto(photosDir, id, slot, buffer, validation.type);
-      const updated = markSlotReceived(id, slot);
+      // Telefondaki ön testin uyarısı (gönüllü "kontrol ettim" diyerek göndermiştir);
+      // yalnız bilinen uyarı adları kaydedilir, gerisi yok sayılır.
+      const warningParam = typeof req.query.uyari === 'string' ? req.query.uyari : '';
+      const warnings = warningParam
+        .split(',')
+        .map((w) => w.trim())
+        .filter((w): w is PhotoWarning => (PHOTO_WARNINGS as readonly string[]).includes(w));
+      const updated = markSlotReceived(id, slot, warnings);
 
       res.json({ ok: true, receivedSlots: updated?.receivedSlots ?? [] });
     },
@@ -438,7 +447,7 @@ export function createIntakeRouter(options: CreateIntakeRouterOptions = {}): Rou
           : existsSync(pngPath)
             ? `${submission.id}-${slot}.png`
             : null;
-        return { slot, filename };
+        return { slot, filename, warnings: submission.photoWarnings[slot] ?? [] };
       });
 
       return {

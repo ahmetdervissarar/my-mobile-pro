@@ -183,13 +183,13 @@
   function renderVolunteerTable(rows) {
     const tbody = el('volunteerTable').querySelector('tbody');
     if (!rows || rows.length === 0) {
-      renderEmptyRow(tbody, 6, 'Henüz kayıt yok.');
+      renderEmptyRow(tbody, 7, 'Henüz kayıt yok.');
       return;
     }
     tbody.innerHTML = '';
     for (const row of rows) {
       const tr = document.createElement('tr');
-      tr.innerHTML = `<td><button type="button" class="code-link" aria-expanded="false">${escapeHtml(row.code)}</button></td><td>${row.today}</td><td>${row.week ?? '—'}</td><td>${row.total}</td><td>${row.complete ?? '—'}</td><td>${formatDateTime(row.lastSubmissionAt)}</td>`;
+      tr.innerHTML = `<td><button type="button" class="code-link" aria-expanded="false">${escapeHtml(row.code)}</button></td><td>${row.today}</td><td>${row.week ?? '—'}</td><td>${row.total}</td><td>${row.complete ?? '—'}</td><td>${row.warned ?? '—'}</td><td>${formatDateTime(row.lastSubmissionAt)}</td>`;
       tbody.appendChild(tr);
       tr.querySelector('.code-link').addEventListener('click', (event) => void toggleDailyReport(tr, row.code, event.currentTarget));
     }
@@ -206,7 +206,7 @@
     button.setAttribute('aria-expanded', 'true');
     const detail = document.createElement('tr');
     detail.className = 'daily-row';
-    detail.innerHTML = '<td colspan="6"><p class="hint">Yükleniyor…</p></td>';
+    detail.innerHTML = '<td colspan="7"><p class="hint">Yükleniyor…</p></td>';
     tr.after(detail);
     const cell = detail.querySelector('td');
     try {
@@ -340,7 +340,9 @@
     for (const photo of withPhoto) {
       const label = document.createElement('p');
       label.className = 'photo-label';
-      label.textContent = SLOT_LABELS[photo.slot] || photo.slot;
+      const warnNames = { bulanik: 'bulanık', karanlik: 'karanlık', parlama: 'parlama', kucuk: 'küçük' };
+      const warnText = (photo.warnings || []).map((w) => warnNames[w] || w).join(', ');
+      label.textContent = (SLOT_LABELS[photo.slot] || photo.slot) + (warnText ? ` ⚠ ${warnText}` : '');
       body.appendChild(label);
 
       try {

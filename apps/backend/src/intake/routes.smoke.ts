@@ -801,6 +801,31 @@ async function withServer<T>(app: express.Express, run: (baseUrl: string) => Pro
     const extraNotRequested = await putPhoto('nutrition_2');
     assert.equal(extraNotRequested.status, 400, 'istenmeyen bölümün devam parçası reddedilmeli');
     assert.equal((await extraNotRequested.json()).error, 'slot_not_requested');
+    // Ön test uyarısı: yalnız bilinen adlar kaydedilir; panel kırılımında "uyarılı" sayılır.
+    const warned = await fetch(`${baseUrl}/api/intake/submissions/${mine.id}/photos/front?uyari=bulanik,uydurma,parlama`, {
+      method: 'PUT',
+      headers: { ...as('Yeni-Sifre-123'), 'Content-Type': 'image/jpeg' },
+      body: jpeg,
+    });
+    assert.equal(warned.status, 200);
+    const recentWarn = await fetch(`${baseUrl}/api/intake/admin/recent`, { headers: { [ADMIN_KEY_HEADER]: 'super-secret-admin' } });
+    const recentBody = (await recentWarn.json()) as { submissions: { id: string; photos: { slot: string; warnings: string[] }[] }[] };
+    const mineRecent = recentBody.submissions.find((row) => row.id === mine.id)!;
+    assert.deepEqual(mineRecent.photos.find((p) => p.slot === 'front')!.warnings, ['bulanik', 'parlama'], 'bilinmeyen uyarı adı atılmalı');
+    assert.deepEqual(mineRecent.photos.find((p) => p.slot === 'ingredients_2')!.warnings, []);
+    const statsWarn = await fetch(`${baseUrl}/api/intake/admin/stats`, { headers: { [ADMIN_KEY_HEADER]: 'super-secret-admin' } });
+    const statsWarnBody = (await statsWarn.json()) as { stats: { volunteerBreakdown: { code: string; warned: number }[] } };
+    assert.equal(statsWarnBody.stats.volunteerBreakdown.find((row) => row.code === created.code)!.warned, 1);
+    // Aynı fotoğraf uyarısız yeniden yüklenince uyarı kalkar.
+    await fetch(`${baseUrl}/api/intake/submissions/${mine.id}/photos/front`, {
+      method: 'PUT',
+      headers: { ...as('Yeni-Sifre-123'), 'Content-Type': 'image/jpeg' },
+      body: jpeg,
+    });
+    const statsAfter = await fetch(`${baseUrl}/api/intake/admin/stats`, { headers: { [ADMIN_KEY_HEADER]: 'super-secret-admin' } });
+    const statsAfterBody = (await statsAfter.json()) as { stats: { volunteerBreakdown: { code: string; warned: number }[] } };
+    assert.equal(statsAfterBody.stats.volunteerBreakdown.find((row) => row.code === created.code)!.warned, 0);
+
     for (const bad of ['front_2', 'ingredients_4', 'ingredients_', '__proto__']) {
       const response = await putPhoto(bad);
       assert.equal(response.status, 400, `${bad} geçersiz slot olmalı`);

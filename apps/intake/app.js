@@ -346,7 +346,9 @@ Yine de bu fotoğraf kullanılsın mı?`,
               continue;
             }
 
-            const uploadResponse = await apiFetch(`/submissions/${job.submissionId}/photos/${slot}`, {
+            const warnList = (job.photoWarnings && job.photoWarnings[slot]) || [];
+            const warnQuery = warnList.length ? `?uyari=${encodeURIComponent(warnList.join(','))}` : '';
+            const uploadResponse = await apiFetch(`/submissions/${job.submissionId}/photos/${slot}${warnQuery}`, {
               method: 'PUT',
               headers: { 'Content-Type': 'image/jpeg' },
               body: blob,
@@ -1111,6 +1113,87 @@ Yine de bu fotoğraf kullanılsın mı?`,
     return order.filter((slot) => capturedPhotos[slot]);
   }
 
+  // ── Fotoğraf ön testi (telefonda; içerik okunmaz, yalnız piksel ölçümü) ─────
+  // Eşikler gönüllülerin gerçek 264 fotoğrafında ölçülerek seçildi (2026-12-13): iyi
+  // fotoğraflarda uyarı çıkmasın diye temkinli. Uyarı engel değildir; gönüllü kontrol
+  // ettiğini işaretleyip gönderebilir, sunucuda "uyarı ile gönderildi" diye işaretlenir.
+  const QUALITY_BLUR_P95 = 50;
+  const QUALITY_DARK_MEAN = 50;
+  const QUALITY_GLARE_PCT = 8;
+  const QUALITY_MIN_LONG_EDGE = 900;
+  const QUALITY_MESSAGES = {
+    bulanik: 'Fotoğraf bulanık görünüyor; yazılar okunmayabilir. Yeniden çekmeni öneririz.',
+    karanlik: 'Fotoğraf çok karanlık.',
+    parlama: 'Parlama var; yazının bir kısmı görünmüyor olabilir. Açıyı biraz değiştir.',
+    kucuk: 'Fotoğraf çok küçük (ekran görüntüsü olabilir).',
+  };
+  // İçindekiler ve besin tablosu: gönüllü fotoğrafa bakıp tamamının göründüğünü işaretler.
+  const COMPLETENESS_TEXT = {
+    ingredients: 'Listenin başı ve sonu görünüyor (alerjen / "içerebilir" cümlesi dahil). Sığmadıysa "Devamını ekle".',
+    nutrition: 'Tablonun bütün satırları ve sayıları görünüyor. Sığmadıysa "Devamını ekle".',
+  };
+
+  async function assessPhotoQuality(blob) {
+    try {
+      const image = await decodeImageFile(blob);
+      const longEdge = Math.max(image.width, image.height);
+      const scale = Math.min(1, 1000 / longEdge);
+      const w = Math.max(1, Math.round(image.width * scale));
+      const h = Math.max(1, Math.round(image.height * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(image.source || image, 0, 0, w, h);
+      if (typeof image.close === 'function') image.close();
+      const data = ctx.getImageData(0, 0, w, h).data;
+      const gray = new Float32Array(w * h);
+      let sum = 0;
+      let glare = 0;
+      for (let i = 0; i < w * h; i += 1) {
+        const v = 0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2];
+        gray[i] = v;
+        sum += v;
+        if (v >= 250) glare += 1;
+      }
+      // Netlik: 16×16 karonun Laplace varyansı; metin bölgeleri keskinse üst %5 yüksek olur.
+      const T = 16;
+      const tw = Math.floor(w / T);
+      const th = Math.floor(h / T);
+      const tiles = [];
+      for (let ty = 0; ty < T; ty += 1) {
+        for (let tx = 0; tx < T; tx += 1) {
+          let s1 = 0;
+          let s2 = 0;
+          let k = 0;
+          for (let y = Math.max(1, ty * th); y < Math.min(h - 1, (ty + 1) * th); y += 1) {
+            for (let x = Math.max(1, tx * tw); x < Math.min(w - 1, (tx + 1) * tw); x += 1) {
+              const i = y * w + x;
+              const lap = 4 * gray[i] - gray[i - 1] - gray[i + 1] - gray[i - w] - gray[i + w];
+              s1 += lap;
+              s2 += lap * lap;
+              k += 1;
+            }
+          }
+          if (k) {
+            const m = s1 / k;
+            tiles.push(s2 / k - m * m);
+          }
+        }
+      }
+      tiles.sort((a, b) => a - b);
+      const sharpness = tiles.length ? tiles[Math.floor(tiles.length * 0.95)] : 0;
+      const issues = [];
+      if (sharpness < QUALITY_BLUR_P95) issues.push('bulanik');
+      if (sum / (w * h) < QUALITY_DARK_MEAN) issues.push('karanlik');
+      if ((100 * glare) / (w * h) > QUALITY_GLARE_PCT) issues.push('parlama');
+      if (longEdge < QUALITY_MIN_LONG_EDGE) issues.push('kucuk');
+      return issues;
+    } catch {
+      return []; // Ölçülemezse uyarı yok; akış durmaz.
+    }
+  }
+
   function buildSlotCard(slot, { removable = false, onRemove = null } = {}) {
     const card = document.createElement('div');
     card.className = 'slot-card';
@@ -1125,6 +1208,15 @@ Yine de bu fotoğraf kullanılsın mı?`,
       </div>
       ${partHint}
       <p class="slot-when" data-slot-when="${slot}" hidden></p>
+      <div class="quality-warn" data-quality="${slot}" hidden>
+        <ul data-quality-list="${slot}"></ul>
+        <label class="ack-row"><input type="checkbox" data-quality-ack="${slot}" /><span>Kontrol ettim, yazılar okunuyor.</span></label>
+      </div>
+      ${
+        COMPLETENESS_TEXT[slot]
+          ? `<label class="ack-row completeness" data-complete-wrap="${slot}" hidden><input type="checkbox" data-complete-ack="${slot}" /><span>${COMPLETENESS_TEXT[slot]}</span></label>`
+          : ''
+      }
       <input type="file" accept="image/*" capture="environment" data-slot-input="${slot}" />
       <input type="file" accept="image/*" data-slot-gallery="${slot}" />
       <div class="slot-btns">
@@ -1136,6 +1228,7 @@ Yine de bu fotoğraf kullanılsın mı?`,
 
     const input = card.querySelector(`[data-slot-input="${slot}"]`);
     const galleryInput = card.querySelector(`[data-slot-gallery="${slot}"]`);
+    card.querySelectorAll('input[type="checkbox"]').forEach((box) => box.addEventListener('change', () => updateSubmitButtonState()));
     card.querySelector(`[data-slot-btn="${slot}"]`).addEventListener('click', () => input.click());
     card.querySelector(`[data-slot-gallery-btn="${slot}"]`).addEventListener('click', () => galleryInput.click());
     if (removable) {
@@ -1167,13 +1260,27 @@ Yine de bu fotoğraf kullanılsın mı?`,
       try {
         const blob = await resizeImageFile(file);
         if (capturedPhotos[slot]?.previewUrl) URL.revokeObjectURL(capturedPhotos[slot].previewUrl);
+        const warnings = await assessPhotoQuality(blob);
         capturedPhotos[slot] = {
           blob,
           previewUrl: URL.createObjectURL(blob),
           takenAt: photoTakenAt(file, fromGallery),
           fromGallery,
           fp: reuse.fp,
+          warnings,
         };
+        // Yeni fotoğrafta önceki onaylar geçersiz.
+        const warnBox = card.querySelector(`[data-quality="${slot}"]`);
+        card.querySelector(`[data-quality-ack="${slot}"]`).checked = false;
+        card.querySelector(`[data-quality-list="${slot}"]`).innerHTML = warnings
+          .map((w) => `<li>⚠ ${QUALITY_MESSAGES[w]}</li>`)
+          .join('');
+        warnBox.hidden = warnings.length === 0;
+        const completeWrap = card.querySelector(`[data-complete-wrap="${slot}"]`);
+        if (completeWrap) {
+          completeWrap.hidden = false;
+          card.querySelector(`[data-complete-ack="${slot}"]`).checked = false;
+        }
         const when = card.querySelector(`[data-slot-when="${slot}"]`);
         when.hidden = !(fromGallery && capturedPhotos[slot].takenAt);
         if (!when.hidden) when.textContent = `Çekim: ${formatClock(capturedPhotos[slot].takenAt)}`;
@@ -1281,7 +1388,18 @@ Yine de bu fotoğraf kullanılsın mı?`,
   function updateSubmitButtonState() {
     const allCaptured = currentLookup.neededSlots.every((slot) => capturedPhotos[slot]);
     const timeOk = el('timeWarning').hidden || el('timeWarningAck').checked;
-    el('submitProductBtn').disabled = !allCaptured || currentLookup.neededSlots.length === 0 || !timeOk;
+    // Uyarılı her fotoğraf için "kontrol ettim"; içindekiler/besin tablosu için "tamamı görünüyor".
+    const wrap = el('slotsWrap');
+    const qualityOk = capturedSlotsInOrder().every((slot) => {
+      if (!capturedPhotos[slot]?.warnings?.length) return true;
+      return wrap.querySelector(`[data-quality-ack="${slot}"]`)?.checked === true;
+    });
+    const completeOk = currentLookup.neededSlots.every((slot) => {
+      const box = wrap.querySelector(`[data-complete-ack="${slot}"]`);
+      return !box || !capturedPhotos[slot] || box.checked;
+    });
+    el('submitProductBtn').disabled =
+      !allCaptured || currentLookup.neededSlots.length === 0 || !timeOk || !qualityOk || !completeOk;
   }
 
   async function submitProduct() {
@@ -1297,6 +1415,8 @@ Yine de bu fotoğraf kullanılsın mı?`,
     for (const slot of ordered) photos[slot] = capturedPhotos[slot].blob;
     // Devam parçaları (ingredients_2 vb.) isteğe bağlıdır; istenen bölümlerden sonra gönderilir.
     const extraSlots = ordered.filter((slot) => !currentLookup.neededSlots.includes(slot));
+    const photoWarnings = {};
+    for (const slot of ordered) if (capturedPhotos[slot].warnings?.length) photoWarnings[slot] = capturedPhotos[slot].warnings;
 
     const job = {
       barcode: currentLookup.barcode,
@@ -1308,6 +1428,7 @@ Yine de bu fotoğraf kullanılsın mı?`,
       clientCreatedAt: new Date(Math.min(Date.now(), ...photoTimes())).toISOString(),
       requestedSlots: currentLookup.neededSlots,
       extraSlots,
+      photoWarnings,
       photos,
       submissionId: null,
       uploadedSlots: [],

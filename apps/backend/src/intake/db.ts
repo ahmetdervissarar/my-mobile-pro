@@ -79,6 +79,28 @@ export interface IntakeSubmissionRow {
    * fotoğraflar SİLİNMEMİŞTİR — yalnız admin panelinde geçmiş olarak görünür
    * (bkz. görev onayı, madde 4b: "veri kaybı olmasın"). */
   abandonedAt: string | null;
+  /** Ön test uyarısına rağmen gönderilen fotoğraflar: slot → uyarılar. */
+  photoWarnings: Record<string, PhotoWarning[]>;
+}
+
+/** Telefondaki fotoğraf ön testinin uyarıları (içerik okunmaz; yalnız piksel ölçümü). */
+export const PHOTO_WARNINGS = ['bulanik', 'karanlik', 'parlama', 'kucuk'] as const;
+export type PhotoWarning = (typeof PHOTO_WARNINGS)[number];
+
+function parseWarnings(value: unknown): Record<string, PhotoWarning[]> {
+  try {
+    const parsed = JSON.parse(typeof value === 'string' ? value : '{}') as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const out: Record<string, PhotoWarning[]> = {};
+    for (const [slot, list] of Object.entries(parsed as Record<string, unknown>)) {
+      if (Array.isArray(list)) {
+        out[slot] = list.filter((w): w is PhotoWarning => (PHOTO_WARNINGS as readonly string[]).includes(w as string));
+      }
+    }
+    return out;
+  } catch {
+    return {};
+  }
 }
 
 export interface CreateSubmissionInput {
@@ -115,6 +137,8 @@ export interface VolunteerBreakdownRow {
   week: number;
   /** Terk edilmemiş ve istenen bütün fotoğrafları gelmiş kayıtlar. */
   complete: number;
+  /** En az bir fotoğrafı ön test uyarısına rağmen gönderilmiş kayıtlar. */
+  warned: number;
   /** ISO zaman damgası — hiç kaydı yoksa null (teoride olmaz, byVolunteer zaten yalnız kaydı olanları listeler). */
   lastSubmissionAt: string | null;
 }
@@ -167,6 +191,7 @@ function rowToSubmission(row: Record<string, unknown>): IntakeSubmissionRow {
     createdAt: row.created_at as string,
     clientCreatedAt: row.client_created_at as string,
     abandonedAt: (row.abandoned_at as string | null) ?? null,
+    photoWarnings: parseWarnings(row.photo_warnings),
   };
 }
 
@@ -265,6 +290,13 @@ export function initIntakeDb(path: string): void {
     'CREATE UNIQUE INDEX IF NOT EXISTS idx_submissions_barcode_active ON submissions(barcode) WHERE abandoned_at IS NULL',
   );
 
+  // Şema göçü: telefondaki ön testin uyarısına rağmen gönderilen fotoğraflar
+  // ({ slot: ["bulanik", …] }). Yeniden kurma göçünden SONRA eklenir ki kaybolmasın.
+  const columnsAfter = instance.prepare('PRAGMA table_info(submissions)').all() as { name: string }[];
+  if (!columnsAfter.some((column) => column.name === 'photo_warnings')) {
+    instance.exec("ALTER TABLE submissions ADD COLUMN photo_warnings TEXT NOT NULL DEFAULT '{}'");
+  }
+
   db = instance;
 }
 
@@ -347,7 +379,7 @@ export function abandonSubmission(id: string): void {
 }
 
 /** Aynı slot iki kez işaretlenirse idempotent kalır (listeye tekrar eklenmez). */
-export function markSlotReceived(id: string, slot: string): IntakeSubmissionRow | null {
+export function markSlotReceived(id: string, slot: string, warnings: PhotoWarning[] = []): IntakeSubmissionRow | null {
   const database = requireDb();
   const existing = getSubmissionById(id);
   if (!existing) return null;
@@ -355,6 +387,14 @@ export function markSlotReceived(id: string, slot: string): IntakeSubmissionRow 
   if (!existing.receivedSlots.includes(slot)) {
     const receivedSlots = [...existing.receivedSlots, slot];
     database.prepare('UPDATE submissions SET received_slots = ? WHERE id = ?').run(JSON.stringify(receivedSlots), id);
+  }
+
+  // Aynı slot yeniden yüklenirse son yüklemenin uyarıları geçerlidir.
+  const nextWarnings = { ...existing.photoWarnings };
+  if (warnings.length > 0) nextWarnings[slot] = [...new Set(warnings)];
+  else delete nextWarnings[slot];
+  if (JSON.stringify(nextWarnings) !== JSON.stringify(existing.photoWarnings)) {
+    database.prepare('UPDATE submissions SET photo_warnings = ? WHERE id = ?').run(JSON.stringify(nextWarnings), id);
   }
 
   return getSubmissionById(id);
@@ -490,13 +530,14 @@ function parseSlotList(value: string): string[] {
 
 export function getVolunteerBreakdown(): VolunteerBreakdownRow[] {
   const rows = requireDb()
-    .prepare('SELECT volunteer_code, created_at, requested_slots, received_slots, abandoned_at FROM submissions')
+    .prepare('SELECT volunteer_code, created_at, requested_slots, received_slots, abandoned_at, photo_warnings FROM submissions')
     .all() as {
     volunteer_code: string;
     created_at: string;
     requested_slots: string;
     received_slots: string;
     abandoned_at: string | null;
+    photo_warnings: string;
   }[];
   const todayStart = todayStartIso();
   const weekStart = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
@@ -508,12 +549,14 @@ export function getVolunteerBreakdown(): VolunteerBreakdownRow[] {
       today: 0,
       week: 0,
       complete: 0,
+      warned: 0,
       lastSubmissionAt: null,
     };
     entry.total += 1;
     if (row.created_at >= todayStart) entry.today += 1;
     if (row.created_at >= weekStart) entry.week += 1;
     if (isRowComplete(row)) entry.complete += 1;
+    if (Object.values(parseWarnings(row.photo_warnings)).some((list) => list.length > 0)) entry.warned += 1;
     if (!entry.lastSubmissionAt || row.created_at > entry.lastSubmissionAt) entry.lastSubmissionAt = row.created_at;
     byCode.set(row.volunteer_code, entry);
   }

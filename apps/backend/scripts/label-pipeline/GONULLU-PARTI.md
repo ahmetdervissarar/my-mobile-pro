@@ -49,6 +49,12 @@ label-reader kural 3a) parçaları tek metin olarak birleştirir; birleşme yeri
 değillerse alanı okunamadı sayar ve ürün teyit listesine düşer. Onayda parçaları sırayla,
 birleşme yerlerine özellikle bakarak karşılaştır.
 
+## Ön test uyarıları
+Gönüllü sayfası her fotoğrafı telefonda ölçer (bulanık, karanlık, parlama, küçük; içerik
+okunmaz). Gönüllü uyarıya rağmen "kontrol ettim" diyerek gönderdiyse sunucuda kaydedilir;
+`gonullu-parti.mts` bunları manifest'te `qualityWarnings` olarak taşır ve sonda "NOT: ön test
+uyarısıyla gönderilmiş … fotoğraf" diye listeler. Onayda bu ürünlere ayrıca dikkat et.
+
 ## Gizlilik
 Parti klasörüne gönüllü kodu, market ya da şehir yazılmaz; yalnız kayıt kimliği yazılır. Kimin
 çektiği bilgisi yalnız gönüllü aracının kendi veritabanında kalır. Fotoğraflarda insan varsa
