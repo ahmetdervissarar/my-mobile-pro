@@ -231,7 +231,12 @@ button.link { background: none; color: var(--pine); font-weight: 700; padding: 8
 /* Uzun etiket: devam parçaları */
 .slot-parts { display: flex; flex-direction: column; gap: 12px; }
 .slot-parts:empty { display: none; }
-.part-add { margin: -4px 0 4px; text-align: left; }
+button.part-add {
+  display: block; width: 100%; min-height: 48px; margin: -4px 0 4px; padding: 10px 14px;
+  background: #eaf5ef; color: var(--pine); border: 2px dashed var(--pine); border-radius: 10px;
+  font-size: 15px; font-weight: 800; text-align: center; cursor: pointer;
+}
+button.part-add:active { background: #d6ede1; }
 .part-remove { margin-top: 6px; font-size: 13px; }
 .part-hint { margin: -2px 0 8px; }
 

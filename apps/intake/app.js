@@ -1327,7 +1327,7 @@ Yine de bu fotoğraf kullanılsın mı?`,
       parts.className = 'slot-parts';
       const addBtn = document.createElement('button');
       addBtn.type = 'button';
-      addBtn.className = 'link part-add';
+      addBtn.className = 'part-add';
       addBtn.textContent = '+ Devamını ekle (yazı tek kareye sığmadıysa)';
       addBtn.hidden = true;
       wrap.appendChild(parts);
