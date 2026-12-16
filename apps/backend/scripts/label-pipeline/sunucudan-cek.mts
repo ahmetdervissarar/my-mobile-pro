@@ -60,22 +60,35 @@ const sshArgs = [
   host,
 ];
 
+/**
+ * SSH çağrısı; bağlantı ara sıra ilk denemede kopuyor (2026-12-16 gözlemi), bu yüzden başarısız
+ * olursa 3 sn sonra bir kez daha denenir. İkisi de başarısızsa ikinci denemenin sonucu döner.
+ */
+function sshWithRetry(args: string[], options: Parameters<typeof spawnSync>[2]) {
+  let r = spawnSync(SSH, args, options);
+  if (r.status !== 0) {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 3000);
+    r = spawnSync(SSH, args, options);
+  }
+  return r;
+}
+
 /** Sunucuda bash betiği çalıştırır (betik stdin'den gider; tırnak sorunları olmaz). */
 function remote(script: string): string {
-  const r = spawnSync(SSH, [...sshArgs, 'bash -s'], { input: script, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const r = sshWithRetry([...sshArgs, 'bash -s'], { input: script, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   if (r.status !== 0) throw new Error(`sunucu komutu başarısız (${r.status ?? r.error?.message}): ${(r.stderr ?? '').trim()}`);
   return r.stdout;
 }
 
 /** Sunucudaki bir dosyayı ikili olarak indirir. */
 function download(remotePath: string): Buffer {
-  const r = spawnSync(SSH, [...sshArgs, `cat '${remotePath}'`], { maxBuffer: 1024 * 1024 * 1024 });
+  const r = sshWithRetry([...sshArgs, `cat '${remotePath}'`], { maxBuffer: 1024 * 1024 * 1024 });
   if (r.status !== 0) throw new Error(`indirme başarısız: ${remotePath} — ${r.stderr?.toString().trim()}`);
   return r.stdout as Buffer;
 }
 
 function upload(localPath: string, remotePath: string): void {
-  const r = spawnSync(SSH, [...sshArgs, `cat > '${remotePath}'`], { input: readFileSync(localPath), maxBuffer: 16 * 1024 * 1024 });
+  const r = sshWithRetry([...sshArgs, `cat > '${remotePath}'`], { input: readFileSync(localPath), maxBuffer: 16 * 1024 * 1024 });
   if (r.status !== 0) throw new Error(`gönderme başarısız: ${remotePath} — ${r.stderr?.toString().trim()}`);
 }
 

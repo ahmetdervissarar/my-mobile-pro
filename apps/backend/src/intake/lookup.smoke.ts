@@ -296,4 +296,55 @@ rmSync(fixtureDir, { recursive: true, force: true });
   assert.deepEqual(candidateOnly.neededSlots, ['front', 'ingredients', 'nutrition']);
 }
 
+// ── Yeniden çekim: gönüllü fotoğrafı okunmuş ama yetmemiş (teyit, retakeAfter) ─────────────
+// Kayıt yeniden çekim isteğinden ÖNCE gönderildiyse "zaten toplandı" denmez, istenen yüzler
+// sorulur; eski kayıt silinmez (terk edilmiş olur). Yeni kayıt sonradan geldiği için döngü yok.
+{
+  const RETAKE_GTIN = '8690504000112';
+  const dir = mkdtempSync(join(tmpdir(), 'rafskoru-intake-retake-'));
+  const needsPath = join(dir, 'toplama-ihtiyac.json');
+  const old = createSubmission({
+    barcode: RETAKE_GTIN,
+    volunteerCode: 'MRS-02',
+    marketChain: 'a101',
+    marketChainOther: null,
+    city: 'adana',
+    category: 'atistirmalik',
+    status: 'new',
+    requestedSlots: ['front'],
+    clientCreatedAt: new Date().toISOString(),
+  });
+  markSlotReceived(old.id, 'front');
+
+  // Yeniden çekim zamanı kayıttan ÖNCE → hâlâ "zaten toplandı".
+  const before = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+  writeFileSync(needsPath, JSON.stringify({ products: { [RETAKE_GTIN]: { status: 'teyit', neededSlots: ['ingredients'], retakeAfter: before } } }));
+  assert.equal(evaluateBarcodeLookup(RETAKE_GTIN, 'MRS-01', { collectionNeedsFilePath: needsPath }).status, 'duplicate');
+
+  // Yeniden çekim zamanı kayıttan SONRA → yalnız istenen yüz sorulur.
+  const after = new Date(Date.now() + 60 * 1000).toISOString();
+  writeFileSync(needsPath, JSON.stringify({ products: { [RETAKE_GTIN]: { status: 'teyit', neededSlots: ['ingredients'], retakeAfter: after, note: 'Liste kıvrımda kesik' } } }));
+  const retake = evaluateBarcodeLookup(RETAKE_GTIN, 'MRS-01', { collectionNeedsFilePath: needsPath });
+  assert.equal(retake.status, 'missing_fields');
+  assert.deepEqual(retake.neededSlots, ['ingredients'], 'yalnız yetmeyen yüz istenmeli');
+  assert.equal(retake.needReason, 'teyit');
+
+  // retakeAfter yoksa eski davranış: tamamlanmış kayıt "zaten toplandı".
+  const other = createSubmission({
+    barcode: '8690504000129',
+    volunteerCode: 'MRS-02',
+    marketChain: 'a101',
+    marketChainOther: null,
+    city: 'adana',
+    category: 'atistirmalik',
+    status: 'new',
+    requestedSlots: ['front'],
+    clientCreatedAt: new Date().toISOString(),
+  });
+  markSlotReceived(other.id, 'front');
+  writeFileSync(needsPath, JSON.stringify({ products: { '8690504000129': { status: 'teyit', neededSlots: ['ingredients'] } } }));
+  assert.equal(evaluateBarcodeLookup('8690504000129', 'MRS-01', { collectionNeedsFilePath: needsPath }).status, 'duplicate');
+  rmSync(dir, { recursive: true, force: true });
+}
+
 console.log('INTAKE_LOOKUP_SMOKE_OK');

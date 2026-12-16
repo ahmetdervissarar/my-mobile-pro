@@ -23,20 +23,28 @@ const outDir = join(b, 'data/intake');
 const outPath = join(outDir, 'toplama-ihtiyac.json');
 
 type Slot = 'front' | 'ingredients' | 'nutrition';
-type Need = { status: 'teyit' | 'onay_bekliyor'; neededSlots: Slot[]; reyon: string; note: string | null };
+type Need = { status: 'teyit' | 'onay_bekliyor'; neededSlots: Slot[]; reyon: string; note: string | null; retakeAfter?: string };
 const SLOT_ORDER: Slot[] = ['front', 'ingredients', 'nutrition'];
 
 // ── 1) Teyit listesi: işaretlenmemiş satırlar ──────────────────────────────
 // Satır biçimi: | ☐ | <barkod> | ... | <çekilecek yüzler> |  (son sütun "içindekiler, besin tablosu, ön yüz, barkod")
-const teyit = new Map<string, { slots: Set<Slot>; note: string }>();
+const teyit = new Map<string, { slots: Set<Slot>; note: string; afterBatch: string | null }>();
 const teyitPath = join(store, 'teyit-listesi.md');
+// Satır (ya da bölüm başlığı) bir gönüllü partisini anıyorsa ("gönüllü partisi 2026-12-16-g1"), o
+// partinin gönüllü fotoğrafı da yetmemiş demektir: ürün ancak DAHA YENİ bir gönüllü partisinden
+// aday gelince çözülmüş sayılır.
+const BATCH_RE = /gönüllü partisi (\d{4}-\d{2}-\d{2}-g\d+)/;
 if (existsSync(teyitPath)) {
+  let sectionBatch: string | null = null;
   for (const line of readFileSync(teyitPath, 'utf8').split(/\r?\n/)) {
+    if (line.startsWith('## ')) sectionBatch = BATCH_RE.exec(line)?.[1] ?? null;
     if (!line.startsWith('| ☐')) continue;
     const cells = line.split('|').slice(1, -1).map((c) => c.trim());
     const bc = (cells[1] ?? '').replace(/[^\d]/g, '');
     if (!/^\d{8,14}$/.test(bc)) continue;
-    const prev = teyit.get(bc) ?? { slots: new Set<Slot>(), note: '' };
+    const prev = teyit.get(bc) ?? { slots: new Set<Slot>(), note: '', afterBatch: null };
+    const rowBatch = BATCH_RE.exec(line)?.[1] ?? sectionBatch;
+    if (rowBatch && (!prev.afterBatch || compareBatch(rowBatch, prev.afterBatch) > 0)) prev.afterBatch = rowBatch;
     for (const a of (cells[cells.length - 1] ?? '').split(',').map((s) => s.trim().toLocaleLowerCase('tr-TR'))) {
       if (a.startsWith('içindekiler')) prev.slots.add('ingredients');
       else if (a.startsWith('besin')) prev.slots.add('nutrition');
@@ -48,6 +56,36 @@ if (existsSync(teyitPath)) {
     if (problem && !prev.note) prev.note = problem;
     teyit.set(bc, prev);
   }
+}
+
+/** "2026-12-16-g2" < "2026-12-16-g10": önce tarih, sonra parti numarası. */
+function compareBatch(a: string, b: string): number {
+  const [da, na] = [a.slice(0, 10), Number(a.slice(12))];
+  const [db2, nb] = [b.slice(0, 10), Number(b.slice(12))];
+  return da === db2 ? na - nb : da < db2 ? -1 : 1;
+}
+
+/**
+ * Gönüllü partisinin oluşturulma anı (durum.json). Bu andan ÖNCE gönderilmiş gönüllü kayıtları o
+ * partide okunmuştur; teyit gerekiyorsa gönüllü aracı bunlar için "zaten toplandı" demez, yeniden
+ * çekim ister (src/intake/lookup.ts, retakeAfter).
+ */
+function batchCreatedAt(batch: string): string | null {
+  try {
+    const durum = JSON.parse(readFileSync(join(store, 'gonullu', batch, 'durum.json'), 'utf8'));
+    return typeof durum.olusturuldu === 'string' && Number.isFinite(Date.parse(durum.olusturuldu)) ? durum.olusturuldu : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Adayın fotoğraflarının geldiği gönüllü partisi (ref: "label-store/gonullu/<parti>/…"). */
+function candidateBatch(c: any): string | null {
+  for (const photo of c.photos ?? []) {
+    const m = /gonullu\/(\d{4}-\d{2}-\d{2}-g\d+)\//.exec(String(photo.ref ?? ''));
+    if (m) return m[1];
+  }
+  return null;
 }
 
 // ── 2) Onay bekleyen adaylar ───────────────────────────────────────────────
@@ -105,14 +143,23 @@ let resolvedByVolunteer = 0;
 let missingData = 0;
 
 for (const [bc, t] of teyit) {
-  // Teyit ürününün gönüllü çekimi zaten okunup aday olduysa yeniden istenmez.
-  if ((byBarcode.get(bc) ?? []).some((c) => c.photoSource === 'intake')) {
+  // Teyit ürününün gönüllü çekimi zaten okunup aday olduysa yeniden istenmez — teyit satırı
+  // bir gönüllü partisini anıyorsa yalnız ondan daha yeni partiden gelen aday çözer.
+  const resolves = (c: any) => {
+    if (c.photoSource !== 'intake') return false;
+    if (!t.afterBatch) return true;
+    const cb = candidateBatch(c);
+    return cb !== null && compareBatch(cb, t.afterBatch) > 0;
+  };
+  if ((byBarcode.get(bc) ?? []).some(resolves)) {
     products[bc] = { status: 'onay_bekliyor', neededSlots: [], reyon: reyonFor(bc), note: null };
     resolvedByVolunteer += 1;
     continue;
   }
   const slots = SLOT_ORDER.filter((s) => t.slots.has(s));
   products[bc] = { status: 'teyit', neededSlots: slots.length ? slots : ['front', 'ingredients', 'nutrition'], reyon: reyonFor(bc), note: t.note || null };
+  const retakeAfter = t.afterBatch ? batchCreatedAt(t.afterBatch) : null;
+  if (retakeAfter) products[bc].retakeAfter = retakeAfter;
   teyitCount += 1;
 }
 

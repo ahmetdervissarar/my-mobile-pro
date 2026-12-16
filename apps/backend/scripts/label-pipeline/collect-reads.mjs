@@ -24,6 +24,19 @@ mkdirSync(importsDir, { recursive: true });
 const manifest = JSON.parse(readFileSync(join(batchDir, 'manifest.json'), 'utf8'));
 const byBarcode = new Map(manifest.map((entry) => [entry.barcode, entry]));
 
+// Bu partiden ÖNCE yapılmış okumalar alınmaz: aynı barkod daha önce başka fotoğraflardan (ör. OFF
+// partisi) okunmuş olabilir; o okuma bu partinin fotoğraflarına bağlanmamalı. Partinin oluşturulma
+// anı durum.json'daki "olusturuldu"dan, yoksa manifest dosyasının zamanından alınır.
+let batchCreatedMs = statSync(join(batchDir, 'manifest.json')).mtimeMs;
+try {
+  const durum = JSON.parse(readFileSync(join(batchDir, 'durum.json'), 'utf8'));
+  const t = Date.parse(durum.olusturuldu ?? '');
+  if (Number.isFinite(t)) batchCreatedMs = t;
+} catch {
+  // durum.json yoksa manifest zamanı kullanılır
+}
+const staleSkipped = [];
+
 const files = [];
 for (const session of existsSync(projectDir) ? readdirSync(projectDir) : []) {
   const sub = join(projectDir, session, 'subagents');
@@ -38,6 +51,7 @@ for (const file of files) {
   let tag = null;
   let report = null;
   let model = null;
+  let reportAt = null;
   for (const line of lines) {
     let entry;
     try { entry = JSON.parse(line); } catch { continue; }
@@ -52,10 +66,19 @@ for (const file of files) {
     }
     if (entry.type === 'assistant' && typeof entry.message?.model === 'string') model = entry.message.model;
     if (Array.isArray(content)) {
-      for (const part of content) if (part.type === 'tool_use' && part.name === 'SubagentHandback') report = part.input?.message ?? null;
+      for (const part of content) {
+        if (part.type === 'tool_use' && part.name === 'SubagentHandback') {
+          report = part.input?.message ?? null;
+          reportAt = Date.parse(entry.timestamp ?? '');
+        }
+      }
     }
   }
   if (!tag || !report || !tag.barcodes.some((bc) => byBarcode.has(bc))) continue;
+  if (!Number.isFinite(reportAt) || reportAt < batchCreatedMs) {
+    staleSkipped.push(...tag.barcodes.filter((bc) => byBarcode.has(bc)).map((bc) => `${bc}-${tag.n}`));
+    continue;
+  }
   // Yanıtı ürünlere böl: tek okumada bütün yanıt; grupta her "[OKUMA n <barkod>]" başlığının altı.
   // Yalnız istemde adı geçen barkodlar alınır (başka ürünün okuması karışmasın).
   const segments = [];
@@ -160,3 +183,4 @@ for (const entry of manifest) {
 console.log(`okuma dosyası: ${found}; iki okuması tamam ürün: ${complete}/${manifest.length}; ayrıştırılamayan: ${unparsable.join(',') || 'yok'}`);
 if (existsSync(codexDir)) console.log(`Codex okuması alınan: ${codexTaken}; reddedilen: ${codexRejected.length ? '\n  ' + codexRejected.join('\n  ') : 'yok'}`);
 if (missing.length) console.log(`tek okumalı / okunmamış ürünler: ${missing.join(' ')}`);
+if (staleSkipped.length) console.log(`partiden önce yapılmış (alınmayan) okuma: ${[...new Set(staleSkipped)].length} (ör. ${[...new Set(staleSkipped)].slice(0, 5).join(' ')})`);

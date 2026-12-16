@@ -76,6 +76,7 @@ export function evaluateBarcodeLookup(
     return { status: 'invalid_gtin', neededSlots: [] };
   }
 
+  const needsFilePath = options.collectionNeedsFilePath ?? getIntakeCollectionNeedsFilePath();
   const existingSubmission = findSubmissionByBarcode(barcode);
   if (existingSubmission) {
     const isSubmissionComplete = existingSubmission.requestedSlots.every((slot) =>
@@ -83,7 +84,17 @@ export function evaluateBarcodeLookup(
     );
     const ageMs = Date.now() - new Date(existingSubmission.createdAt).getTime();
     const sameVolunteer = existingSubmission.volunteerCode === volunteerCode;
-    const reopenEligible = !isSubmissionComplete && (sameVolunteer || ageMs >= INTAKE_REOPEN_AFTER_MS);
+    // Yeniden çekim: bu kaydın fotoğrafları okunmuş ama yetmemiş (teyit listesi). Kayıt,
+    // yeniden çekim isteğinden ÖNCE gönderildiyse "zaten toplandı" denmez; eski kayıt terk
+    // edilmiş işaretlenir (silinmez) ve yeni fotoğraf istenir. Yeni kayıt bu andan SONRA
+    // oluşacağı için döngü olmaz.
+    const retakeNeed = findCollectionNeed(needsFilePath, barcode);
+    const retakeRequested =
+      retakeNeed?.status === 'teyit' &&
+      retakeNeed.retakeAfter !== null &&
+      new Date(existingSubmission.createdAt).getTime() < new Date(retakeNeed.retakeAfter).getTime();
+    const reopenEligible =
+      retakeRequested || (!isSubmissionComplete && (sameVolunteer || ageMs >= INTAKE_REOPEN_AFTER_MS));
 
     if (!reopenEligible) {
       return {
@@ -108,7 +119,7 @@ export function evaluateBarcodeLookup(
   // bu liste kullanılmaz: onaylı kaydın karşıladığı yüzler aşağıda zaten
   // düşülür ve onay her zaman daha güncel bilgidir.
   if (!verified) {
-    const need = findCollectionNeed(options.collectionNeedsFilePath ?? getIntakeCollectionNeedsFilePath(), barcode);
+    const need = findCollectionNeed(needsFilePath, barcode);
     if (need?.status === 'onay_bekliyor') {
       return { status: 'pending_review', neededSlots: [], productName: catalogProduct?.name ?? null };
     }

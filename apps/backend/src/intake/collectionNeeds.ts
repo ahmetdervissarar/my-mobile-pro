@@ -28,6 +28,11 @@ export interface CollectionNeed {
   reyon: string | null;
   /** Gönüllüye gösterilecek kısa not (ör. "Kapak bandı listeyi örtüyor"); yoksa null. */
   note: string | null;
+  /**
+   * Yeniden çekim: gönüllü fotoğrafı okunmuş ama yetmemiş ('teyit'). Bu andan ÖNCE gönderilmiş
+   * tamamlanmış kayıt "zaten toplandı" saymaz; yeni fotoğraf istenir. Yoksa null.
+   */
+  retakeAfter: string | null;
 }
 
 const SLOT_ORDER: CollectionNeedSlot[] = ['front', 'ingredients', 'nutrition'];
@@ -52,7 +57,12 @@ function parseEntry(value: unknown): CollectionNeed | null {
   const note =
     typeof record.note === 'string' && record.note.trim() ? record.note.trim().slice(0, MAX_NOTE_LENGTH) : null;
 
-  return { status: record.status, neededSlots: record.status === 'teyit' ? slots : [], reyon, note };
+  const retakeAfter =
+    record.status === 'teyit' && typeof record.retakeAfter === 'string' && Number.isFinite(Date.parse(record.retakeAfter))
+      ? new Date(record.retakeAfter).toISOString()
+      : null;
+
+  return { status: record.status, neededSlots: record.status === 'teyit' ? slots : [], reyon, note, retakeAfter };
 }
 
 /** Dosyayı okur; yoksa/bozuksa boş liste döner. */
