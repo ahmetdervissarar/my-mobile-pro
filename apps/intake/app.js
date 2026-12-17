@@ -1035,9 +1035,7 @@ Yine de bu fotoğraf kullanılsın mı?`,
     const statusEl = el('resultStatus');
     const captureForm = el('captureForm');
     statusEl.className = `result-status ${currentLookup.status}`;
-    el('wrongProductHint').textContent = currentLookup.productName
-      ? `Elindeki ürün "${currentLookup.productName}" değilse barkod yanlış okunmuş ya da yazılmış olabilir.`
-      : 'Barkod numarası paketteki numarayla aynı değilse düzelt.';
+    renderProductCard();
 
     if (currentLookup.status === 'duplicate') {
       const date = currentLookup.collectedAt ? new Date(currentLookup.collectedAt).toLocaleString('tr-TR') : '?';
@@ -1058,16 +1056,16 @@ Yine de bu fotoğraf kullanılsın mı?`,
       return;
     }
 
-    const productName = currentLookup.productName ? ` (${currentLookup.productName})` : '';
+    // Ürün adı ve markası yukarıdaki ürün kartında gösterilir; burada tekrar edilmez.
     if (currentLookup.needReason === 'teyit') {
       const slotNames = currentLookup.neededSlots.map((slot) => SLOT_LABELS[slot] || slot).join(', ');
       const note = currentLookup.note ? ` Not: ${currentLookup.note}` : '';
-      statusEl.textContent = `Teyit gerekiyor${productName} — yalnızca ${slotNames}.${note}`;
+      statusEl.textContent = `Teyit gerekiyor — yalnızca ${slotNames}.${note}`;
     } else {
       statusEl.textContent =
         currentLookup.status === 'new'
-          ? `Yeni ürün${productName} — 3 fotoğraf gerekiyor.`
-          : `Katalogda var ama eksik${productName} — yalnızca eksik olanlar isteniyor.`;
+          ? 'Yeni ürün — 3 fotoğraf gerekiyor.'
+          : 'Katalogda var ama eksik — yalnızca eksik olanlar isteniyor.';
     }
 
     captureForm.hidden = false;
@@ -1085,9 +1083,36 @@ Yine de bu fotoğraf kullanılsın mı?`,
       el('barcodeThumb').removeAttribute('src'); // önceki ürünün resmi kalmasın
     }
     el('timeWarningAck').checked = false;
+    // Adı bilinmeyen üründe yanlış barkod ancak numaradan anlaşılır: göndermeden önce
+    // gönüllü numarayı paketle karşılaştırdığını işaretler.
+    el('barcodeCheckAck').checked = false;
+    el('barcodeCheckRow').hidden = hasKnownIdentity();
     renderSlots(currentLookup.neededSlots);
     updateTimeWarning();
     updateSubmitButtonState();
+  }
+
+  function hasKnownIdentity() {
+    return Boolean((currentLookup.productName || '').trim() || (currentLookup.brand || '').trim());
+  }
+
+  // Ürün kartı: barkod numarası ve sistemdeki marka/ad. Ad yoksa "bilinmiyor" denir;
+  // hiçbir zaman tahmin edilmez.
+  function renderProductCard() {
+    el('productCardBarcode').textContent = currentLookup.barcode;
+    const name = (currentLookup.productName || '').trim();
+    const brand = (currentLookup.brand || '').trim();
+    const nameEl = el('productCardName');
+    if (name || brand) {
+      nameEl.textContent = [brand, name].filter(Boolean).join(' — ');
+      nameEl.classList.remove('unknown');
+      el('productCardHint').textContent = 'Elindeki ürün bu değilse barkod yanlış okunmuş ya da yazılmış olabilir.';
+    } else {
+      nameEl.textContent = 'Ürün adı bilinmiyor (sistemde yok)';
+      nameEl.classList.add('unknown');
+      el('productCardHint').textContent =
+        'Adı olmadığı için yanlış barkodu ancak numaradan anlayabilirsin: numarayı paketteki numarayla rakam rakam karşılaştır.';
+    }
   }
 
   // Uzun içindekiler / besin tablosu: aynı metnin 2. ve 3. parçası (isteğe bağlı).
@@ -1388,6 +1413,7 @@ Yine de bu fotoğraf kullanılsın mı?`,
   function updateSubmitButtonState() {
     const allCaptured = currentLookup.neededSlots.every((slot) => capturedPhotos[slot]);
     const timeOk = el('timeWarning').hidden || el('timeWarningAck').checked;
+    const barcodeOk = el('barcodeCheckRow').hidden || el('barcodeCheckAck').checked;
     // Uyarılı her fotoğraf için "kontrol ettim"; içindekiler/besin tablosu için "tamamı görünüyor".
     const wrap = el('slotsWrap');
     const qualityOk = capturedSlotsInOrder().every((slot) => {
@@ -1399,7 +1425,7 @@ Yine de bu fotoğraf kullanılsın mı?`,
       return !box || !capturedPhotos[slot] || box.checked;
     });
     el('submitProductBtn').disabled =
-      !allCaptured || currentLookup.neededSlots.length === 0 || !timeOk || !qualityOk || !completeOk;
+      !allCaptured || currentLookup.neededSlots.length === 0 || !timeOk || !barcodeOk || !qualityOk || !completeOk;
   }
 
   async function submitProduct() {
@@ -1453,6 +1479,7 @@ Yine de bu fotoğraf kullanılsın mı?`,
   function bindResultScreen() {
     el('submitProductBtn').addEventListener('click', () => void submitProduct());
     el('timeWarningAck').addEventListener('change', () => updateSubmitButtonState());
+    el('barcodeCheckAck').addEventListener('change', () => updateSubmitButtonState());
     el('categorySelect').addEventListener('change', () => applyAssignedReyon(false));
   }
 

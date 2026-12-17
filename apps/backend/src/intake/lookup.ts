@@ -31,6 +31,12 @@ export interface IntakeLookupResult {
   status: IntakeLookupStatus;
   neededSlots: IntakePhotoSlot[];
   productName?: string | null;
+  /**
+   * Katalogdaki ya da onaylı kayıttaki marka; bilinmiyorsa null. Yalnız gönüllünün
+   * elindeki ürünle karşılaştırması için gösterilir (yanlış barkod uyarısı); hiçbir
+   * karar bu alana dayanmaz.
+   */
+  brand?: string | null;
   collectedAt?: string;
   volunteerCode?: string;
   /** Teyit listesinden gelen istekte 'teyit'; diğer durumlarda yok. */
@@ -100,6 +106,7 @@ export function evaluateBarcodeLookup(
       return {
         status: 'duplicate',
         neededSlots: [],
+        ...productIdentity(barcode),
         collectedAt: existingSubmission.createdAt,
         volunteerCode: existingSubmission.volunteerCode,
       };
@@ -121,13 +128,19 @@ export function evaluateBarcodeLookup(
   if (!verified) {
     const need = findCollectionNeed(needsFilePath, barcode);
     if (need?.status === 'onay_bekliyor') {
-      return { status: 'pending_review', neededSlots: [], productName: catalogProduct?.name ?? null };
+      return {
+        status: 'pending_review',
+        neededSlots: [],
+        productName: catalogProduct?.name ?? null,
+        brand: catalogProduct?.brand ?? null,
+      };
     }
     if (need?.status === 'teyit') {
       return {
         status: 'missing_fields',
         neededSlots: need.neededSlots,
         productName: catalogProduct?.name ?? null,
+        brand: catalogProduct?.brand ?? null,
         needReason: 'teyit',
         note: need.note,
       };
@@ -140,6 +153,7 @@ export function evaluateBarcodeLookup(
       status: neededSlots.length === 0 ? 'complete' : 'missing_fields',
       neededSlots,
       productName: catalogProduct.name,
+      brand: catalogProduct.brand,
     };
   }
 
@@ -151,10 +165,20 @@ export function evaluateBarcodeLookup(
       status: neededSlots.length === 0 ? 'complete' : 'missing_fields',
       neededSlots,
       productName: verified.fields.productName,
+      brand: verified.fields.brand,
     };
   }
 
-  return { status: 'new', neededSlots: ['front', 'ingredients', 'nutrition'] };
+  return { status: 'new', neededSlots: ['front', 'ingredients', 'nutrition'], productName: null, brand: null };
+}
+
+/** Ürünün adı ve markası (katalog, yoksa onaylı kayıt); yalnız gösterim içindir. */
+function productIdentity(barcode: string): { productName: string | null; brand: string | null } {
+  const catalogProduct = getCatalog().byId.get(barcode);
+  if (catalogProduct) return { productName: catalogProduct.name, brand: catalogProduct.brand };
+  const verified = currentVerifiedOrNull(barcode);
+  if (verified) return { productName: verified.fields.productName, brand: verified.fields.brand };
+  return { productName: null, brand: null };
 }
 
 /** Güncel insan onaylı kayıt; depo hazır değilse veya okunamazsa null (lookup düşmez). */

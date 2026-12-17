@@ -112,11 +112,15 @@
     <!-- 4) Sonuç + fotoğraf toplama -->
     <section id="screen-result" class="screen" hidden>
       <button id="backToScanBtn" class="link">‹ Yeni barkod</button>
-      <div id="resultStatus" class="result-status"></div>
-      <div id="wrongProductWrap" class="wrong-product">
-        <p class="hint" id="wrongProductHint">Elindeki ürün bu değilse barkod yanlış okunmuş ya da yazılmış olabilir.</p>
+      <!-- Yanlış barkodu göndermeden yakalamak için: numara + (biliniyorsa) marka ve ad. -->
+      <div id="productCard" class="product-card">
+        <p class="product-card-label">Barkod</p>
+        <p id="productCardBarcode" class="product-card-barcode"></p>
+        <p id="productCardName" class="product-card-name"></p>
+        <p id="productCardHint" class="hint"></p>
         <button id="wrongProductBtn" class="secondary" type="button">Bu ürün değil — barkodu değiştir</button>
       </div>
+      <div id="resultStatus" class="result-status"></div>
 
       <div id="captureForm" hidden>
         <label for="categorySelect">Kategori</label>
@@ -137,6 +141,11 @@
             <span>Kontrol ettim, hepsi bu ürüne ait.</span>
           </label>
         </div>
+
+        <label id="barcodeCheckRow" class="ack-row barcode-check" for="barcodeCheckAck" hidden>
+          <input id="barcodeCheckAck" type="checkbox" />
+          <span>Bu ürünün adı sistemde yok. Yukarıdaki barkod numarasını paketteki numarayla rakam rakam karşılaştırdım, aynı.</span>
+        </label>
 
         <p class="reminder">⚠️ Fotoğraflarda insan olmamalı — yalnızca ürün, içindekiler ve besin tablosu.</p>
 

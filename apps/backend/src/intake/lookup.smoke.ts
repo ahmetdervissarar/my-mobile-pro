@@ -117,6 +117,7 @@ __resetIntakeDbForTesting(':memory:');
   assert.equal(result.status, 'complete');
   assert.deepEqual(result.neededSlots, []);
   assert.equal(result.productName, 'Test Ürünü');
+  assert.equal(result.brand, 'Test Marka', 'gönüllü elindeki ürünle karşılaştırsın diye marka da dönmeli');
 }
 
 // ── Katalogda var ama eksik: içindekiler + besin değerleri ───────────────
@@ -131,6 +132,9 @@ __resetIntakeDbForTesting(':memory:');
   const result = evaluateBarcodeLookup(NOT_IN_CATALOG_GTIN, 'MRS-01');
   assert.equal(result.status, 'new');
   assert.deepEqual(result.neededSlots, ['front', 'ingredients', 'nutrition']);
+  // Ad uydurulmaz: katalogda yoksa ad ve marka açıkça bilinmiyor (null) döner.
+  assert.equal(result.productName, null);
+  assert.equal(result.brand, null);
 }
 
 // ── Bu araçla zaten toplanmış (BAŞKA gönüllü, taze kayıt) → mükerrer ─────
@@ -151,6 +155,7 @@ __resetIntakeDbForTesting(':memory:');
   assert.deepEqual(result.neededSlots, []);
   assert.equal(result.volunteerCode, 'MRS-01');
   assert.ok(result.collectedAt);
+  assert.equal(result.productName, null, 'katalogda olmayan mükerrer barkodda ad uydurulmamalı');
 
   // Mükerrer kontrolü katalogdan ÖNCE gelir: bu barkod katalogda olsa bile
   // (burada değil ama prensipte) yine "duplicate" dönmeli — zaten dönüyor
