@@ -18,6 +18,25 @@ import {
 
 const STORAGE_KEY = 'rafskoru:userSensitivityProfile';
 
+// Boş seçimlerle kaydedilmiş bir profil de tamamlanmıştır. Okuma hatasını
+// yeni kullanıcı saymak mevcut tercihlerin üzerine yazılmasına yol açabilir.
+export type ProfileState = 'new' | 'saved' | 'unavailable';
+
+export async function readProfileState(): Promise<ProfileState> {
+  try {
+    const raw = await AsyncStorage.getItem(STORAGE_KEY);
+    if (raw === null) return 'new';
+    const profile = JSON.parse(raw);
+    return Array.isArray(profile?.allergens) &&
+      Array.isArray(profile?.chronicSensitivities) &&
+      Array.isArray(profile?.healthPreferences)
+      ? 'saved'
+      : 'unavailable';
+  } catch {
+    return 'unavailable';
+  }
+}
+
 /**
  * Cihaz testi (feat/catalog-alternatives): profil yalnız ekrana dönüşte
  * (useFocusEffect) değil, ekran AÇIKKEN de güncellensin — save/clear çağıran
@@ -60,13 +79,14 @@ export async function loadUserSensitivityProfile(): Promise<UserSensitivityProfi
  */
 export async function saveUserSensitivityProfile(
   profile: UserSensitivityProfile,
-): Promise<void> {
+): Promise<boolean> {
   try {
     await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
-    notifyUserSensitivityProfileChanged(profile);
   } catch {
-    // Kayıt başarısız olursa sessizce geç — uygulama çalışmaya devam eder.
+    return false;
   }
+  notifyUserSensitivityProfileChanged(profile);
+  return true;
 }
 
 /**

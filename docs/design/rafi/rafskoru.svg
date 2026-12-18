@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="392" height="94" viewBox="0 0 392 94" role="img" aria-label="RafSkoru">
+  <title>RafSkoru</title>
+  <g transform="translate(4 0) skewX(-3)" fill="none" stroke-width="13.5" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke="#fffcf0">
+      <path d="M10 62V12Q15 11 28 11C54 11 54 42 28 42H11M28 42L48 62"/>
+      <path transform="translate(4)" d="M94 28V62M94 45C94 21 60 20 60 45S94 69 94 45"/>
+      <path transform="translate(7)" d="M115 62V25Q115 6 134 10M107 31H130"/>
+    </g>
+    <g stroke="#ffdf57" transform="translate(12)">
+      <path d="M180 16C171 8 146 9 146 23C146 40 183 31 183 50C183 65 158 68 144 57"/>
+      <path d="M201 11V62M202 49L230 27M214 40L232 62"/>
+      <path d="M279 45C279 20 243 20 243 45S279 70 279 45Z"/>
+      <path d="M296 28V62M296 47Q296 27 315 27"/>
+      <path d="M329 28V48C329 69 362 68 362 46M362 28V62"/>
+    </g>
+  </g>
+  <path transform="translate(12)" fill="#ffdf57" d="M215 77Q260 90 308 74C311 73 312 75 309 77Q266 104 214 80C211 78 212 76 215 77"/>
+</svg>

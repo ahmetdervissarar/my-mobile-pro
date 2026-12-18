@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#38148f">
+<title>RafSkoru • Rafi ile tanış</title>
+<link rel="icon" href="./ikon.png">
+<style>
+*{box-sizing:border-box}body{margin:0;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 44%,#422070,#140c26 75%);font:16px/1.45 "Segoe UI",system-ui,sans-serif;color:#24153c;height:100vh;height:100dvh}
+button{font:inherit;font-weight:700;cursor:pointer;border:0;color:inherit;background:none;min-height:44px;padding:0 14px;border-radius:20px;transition:transform .18s,background .18s;touch-action:manipulation}
+button:focus-visible{outline:3px solid #ffac25;outline-offset:2px}button:active{transform:scale(.97)}
+[hidden]{display:none!important}
+main{isolation:isolate;position:relative;overflow:hidden;width:min(100%,47vh);width:min(100%,47dvh);height:94%;border-radius:38px;background:#4915ac;box-shadow:0 0 0 2px #ffffff29,0 28px 100px #080018ab}
+canvas{display:block;width:100%;height:100%}
+#skip{position:absolute;top:max(13px,env(safe-area-inset-top));right:14px;color:white;font-size:14px}
+#go{position:absolute;bottom:max(3%,env(safe-area-inset-bottom));left:9%;width:82%;color:white;text-align:center;animation:up .45s both}
+@keyframes up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.cta{font-size:17px;background:#ffdf57;color:#28133f;box-shadow:0 5px 0 #c88920,0 12px 22px #25056340;border-radius:19px;display:flex;align-items:center;justify-content:center;gap:18px;width:100%;min-height:clamp(44px,6.8vh,58px)}
+.cta:hover{background:#ffe877}.again{margin-top:7px;font-size:14px;display:inline-flex;align-items:center;gap:6px}
+#details{position:absolute;inset:0;overflow:auto;background:#fffaf1;animation:up .32s both;scrollbar-width:thin}
+header{display:flex;align-items:center;gap:12px;color:white;background:#4917aa;padding:max(18px,env(safe-area-inset-top)) 5% 20px;border-radius:0 0 26px 26px}
+header img{width:53px;border-radius:16px}header b{font-size:21px;letter-spacing:-.6px}header button{margin-left:auto;padding:0 6px}
+article{padding:6%}h1{font-size:clamp(23px,3.3vh,29px);letter-spacing:-.9px;line-height:1.14;margin:0 0 10px}p{margin:4px 0 14px}
+nav{display:flex;flex-wrap:wrap;gap:5px;margin:20px 0 13px}nav button{font-size:14px;flex:auto;padding:0 10px;background:#eee6fa;color:#441f85;border-radius:15px}
+nav [aria-pressed=true]{color:white;background:#521dc0}
+section{background:#fff;border-radius:22px;border:1px solid #eee4da;padding:17px;box-shadow:0 8px 22px #52247008}
+small{font-size:12px;color:#644790;font-weight:750;letter-spacing:.6px}
+h2{font-size:19px;margin:3px 0 12px}h3{font-size:16px;margin:0}#facts p{font-size:15px;margin:3px 0 0}#facts div{border-radius:14px;margin-top:8px;padding:11px 13px;background:#f1ebfc}#facts .trace{background:#fff1cf;color:#673607}#facts .contains{background:#ffe4df;color:#791d21}
+.note{font-size:14px;color:#554d61;margin-top:15px}summary{cursor:pointer;padding:8px 0;font-size:15px;color:#45208e;font-weight:700}details p{font-size:14px}
+@media(max-width:600px){main{width:100%;height:100%;border-radius:0;box-shadow:none}}
+@media(max-height:610px) and (orientation:landscape){main{width:min(100%,430px);border-radius:0;height:100%}#go{bottom:0;display:flex;align-items:center;justify-content:center;gap:10px}.again{margin:0;font-size:12px}.cta{width:auto;font-size:14px}}
+@media(prefers-reduced-motion:reduce){*,#go,#details{animation:none;transition:none}}
+</style></head>
+<body>
+<main>
+<canvas aria-label="Etikette ne var? Bir büyüteç küçük yazıları öne çıkarıyor. Vaşak Rafi beliriyor. RafSkoru. Küçük yazılar. Büyük kararlar. Etikette senin için önemli olanı gör." role="img"></canvas>
+<button type="button" id="skip">Atla ↗</button>
+<div id="go" hidden>
+<button type="button" id="meet" class="cta">Rafi’yle tanış <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
+<button type="button" class="again" id="replay"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4v6h6M3 10a9 9 0 1 1 1 7"/></svg>Tekrar izle</button>
+</div>
+<div id="details" hidden>
+<header><img alt="" src="ikon.png"><b>Merhaba, ben Rafi!</b><button type="button" id="back" aria-label="Açılışa dön"><svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg></button></header>
+<article>
+<h1>Rafta ilk neye bakarsın?</h1>
+<p>Senin ve ailen için önemli olan bilgileri aynı paketin üzerinde birlikte bulalım.</p>
+<nav aria-label="İlgilendiğin bilgi">
+<button aria-pressed="true">Alerjenler</button><button aria-pressed="false">Beslenme</button><button aria-pressed="false">Ailem</button>
+</nav>
+<section>
+<small>ÖRNEK ÜRÜN · TEMSİLÎ VERİ</small>
+<h2>Portakallı tahıl gevreği</h2>
+<div id="facts" aria-live="polite"></div>
+<details><summary>Örnek etiketi oku</summary>
+<p>İçindekiler: Mısır unu, buğday unu (gluten), şeker, portakal tozu, tuz. Eser miktarda yumurta içerebilir.</p>
+<p>100 g için şekerler 12 g, lif 6 g, tuz 0,5 g. Bir porsiyon 30 g.</p></details>
+</section>
+<p class="note">RafSkoru etikette yazanları öne çıkarır. Beyan bulunmaması, üretimde çapraz temas olmadığını göstermez. Alerjin veya özel bir beslenme planın varsa güncel ambalajı kontrol et. Belirsizlikte üreticiye veya sağlık uzmanına danış.</p>
+</article></div>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+const facts=[
+[['contains','Buğday (gluten) içerir','İçindekiler listesinde buğday unu var.'],['trace','Eser miktarda yumurta içerebilir','Paketin olası çapraz temas uyarısında yumurta belirtilmiş.'],['','Ortak üretim hattı','Hangi hattın kullanıldığına dair bilgi yok.']],
+ [['','30 g porsiyonda 3,6 g şeker','Etikette 100 g için 12 g şeker belirtilmiş.'],['','İçindekiler listesinde şeker var','Toplam şekerin ne kadarının sonradan eklendiği belirtilmemiş.'],['','Beslenme planınla karşılaştır','Bu örnekte 30 g gevrekte 1,8 g lif ve 0,15 g tuz var. Kendi porsiyonuna göre miktarlar değişir.']],
+[['contains','Ailede buğday alerjisi varsa','Etikette buğday unu belirtilmiş.'],['trace','Yumurta uyarısı','Etikette “Eser miktarda yumurta içerebilir” yazıyor.'],['','Bir kâseye 30 g koyarsan','3,6 g şeker, 1,8 g lif ve 0,15 g tuz. Süt gibi eklediklerin bu hesaba dahil değil.']]
+];
+const tabs=[...document.querySelectorAll('nav button')];
+function select(i){
+ tabs.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
+ $('#facts').innerHTML=facts[i].map(([style,title,msg])=>'<div class="'+style+'"><h3>'+title+'</h3><p>'+msg+'</p></div>').join('');
+}
+tabs.forEach((b,i)=>b.onclick=()=>select(i));select(0);
+const cv=$('canvas'), c=cv.getContext('2d',{alpha:false}), mascot=new Image(),logo=new Image();
+mascot.src='rafi.png';logo.src='rafskoru.svg';
+const pi=Math.PI,tau=pi*2, clamp=x=>Math.max(0,Math.min(1,x)), mix=(a,b,f)=>a+(b-a)*f;
+const phase=(t,a,b)=>clamp((t-a)/(b-a)), smooth=f=>f*f*(3-2*f), out=f=>1-(1-f)**3;
+const pop=f=>1+2.3*(f-1)**3+1.3*(f-1)**2;
+function group(x,y,s,r,fn){if(s<=0)return;c.save();c.translate(x,y);c.scale(s,s);c.rotate(r);fn();c.restore()}
+function fill(col){c.fillStyle=col;c.fill()}
+function circle(x,y,r,col){c.beginPath();c.arc(x,y,r,0,tau);fill(col)}
+function rect(x,y,w,h,r,col){c.beginPath();c.roundRect(x,y,w,h,r);fill(col)}
+function path(d,col,w=0){const p=new Path2D(d);if(w){c.lineWidth=w;c.strokeStyle=col;c.stroke(p)}else{c.fillStyle=col;c.fill(p)}}
+function words(txt,x,y,size,weight=600,col='#251439',align='center'){c.fillStyle=col;c.font=weight+' '+size+'px "Segoe UI",system-ui,sans-serif';c.textAlign=align;c.fillText(txt,x,y)}
+function star(x,y,r,col,a=0){group(x,y,r/10,a,()=>path('M0 -12Q1 -1 10 0Q1 1 0 12Q-1 1 -10 0Q-1 -1 0 -12',col))}
+function gradient(x,y,r,colors){let g=c.createRadialGradient(x,y,0,x,y,r);colors.forEach((col,i)=>g.addColorStop(i/(colors.length-1),col));return g}
+function label(t){
+ const f=phase(t,0,.48), zoom=phase(t,1.36,1.87),read=smooth(phase(t,.28,1.01));
+ c.save();c.globalAlpha=1-smooth(phase(t,1.32,1.63));words('Etikette ne var?',0,199+12*(1-out(f)),26,800,'#fff8e8');c.restore();
+ group(0,365+60*(1-out(f)),.73+.27*pop(f)+zoom*zoom*1.8,-.105+.07*read,()=>{
+ c.globalAlpha=1-smooth(zoom);
+ rect(-139,-98,278,220,22,'#270e6659');rect(-139,-110,278,220,22,'#ffdca0');rect(-139,-114,278,218,22,'#fff8e8');
+ rect(-139,-114,278,42,[22,22,0,0],'#ffdf57');
+ words('İçindekiler',-114,-86,18,800,'#3b1a48','left');
+ function print(){
+ words('Mısır unu, buğday unu (gluten), şeker,',-114,-38,12,600,'#49355a','left');
+ words('portakal tozu, tuz.',-114,-19,12,600,'#49355a','left');
+ rect(-117,-4,203*read,20,3,'#ffe17e');
+ words('Eser miktarda yumurta içerebilir.',-114,10,12,700,'#33124e','left');
+ [216,188,209,140].forEach((w,i)=>rect(-114,32+i*14,w,5,3,'#cfc1bd'));
+ }
+ print();
+ const x=mix(58,-4,read),y=mix(-45,6,read);
+ group(x,y,pop(phase(t,.15,.51)),0,()=>{
+ path('M34 35L75 80','#044960',21);path('M34 33L75 78','#13c6b3',15);
+ circle(0,4,58,'#063e5a');circle(0,0,58,'#14c9b3');circle(0,0,52,'#096d72');circle(0,0,49,'#fffbec');
+ c.save();c.beginPath();c.arc(0,0,49,0,tau);c.clip();c.scale(1.55,1.55);c.translate(-x,-y);print();c.restore();
+ c.save();c.globalAlpha=smooth(phase(t,.72,.98));
+ circle(0,0,49,'#fffbec');
+ words('Eser',0,-20,15,600);words('miktarda',0,-4,15,600);
+ rect(-42,0,84,21,5,'#ffe17e');words('yumurta',0,16,18,800);words('içerebilir',0,33,14,600);c.restore();
+ path('M-38 -12Q-32 -32 -13 -37','#ffffff',5);
+ });
+ });
+}
+function medallion(k){
+ circle(0,3,25,'#2a0b6940');circle(0,0,25,'#fffcf0');circle(0,0,22,['#ffe29a','#ffc1b8','#b5f7e5'][k]);
+ if(k===0){
+ path('M-8 15L7 -12','#a75c18',2.3);
+ for(let i=0;i<3;i++)group(-6+4*i,10-7*i,1,.5,()=>{
+ path('M0 0Q-10 0 -9 -10Q-1 -9 0 0','#c46b16');path('M0 0Q10 0 9 -10Q1 -9 0 0','#ed911a')});
+ path('M6 -10Q5 -17 11 -18Q14 -12 6 -10','#c46b16');
+ }else if(k===1){
+ path('M0 -16C-8 -16 -14 -2 -14 4C-14 20 14 20 14 4C14 -3 8 -16 0 -16','#fffbeb');circle(1,3,8,'#fd941b');circle(-1,0,2,'#ffdb65');
+ }else{
+ path('M0 -15L14 -8V8L0 16L-14 8V-8Z','#fff');path('M0 0L14 -8V8L0 16Z','#80b6d8');path('M0 0L-14 -8V8L0 16Z','#c7e8fa');
+ circle(-7,2,1,'#97cadd');circle(-4,6,1,'#97cadd');circle(4,5,1,'#5796b6');}
+}
+function draw(t,motion=t){
+ const W=cv.width,H=cv.height,S=Math.min(W/390,H/800),reveal=phase(t,1.46,2.04);
+ c.setTransform(S,0,0,S,W/2,H/2-400*S);c.lineCap=c.lineJoin='round';c.imageSmoothingQuality='high';
+ c.fillStyle=gradient(-20,300,510,['#aa63ff','#7434de','#4616a5','#2b1077']);c.fillRect(-W/S,400-H/S,2*W/S,2*H/S);
+ // Curved light trails carry details from the label to the portrait.
+ for(let i=0;i<3;i++)group(0,314,1+.07*Math.sin(motion+i),-.48+i*1.18,()=>{
+ c.beginPath();c.ellipse(0,0,278+i*22,126+i*30,0,0,tau);c.strokeStyle='#e9d9ff1c';c.lineWidth=1.1;c.stroke();
+ circle(Math.cos(motion*.26+i*2)* (278+i*22),Math.sin(motion*.26+i*2)*(126+i*30),3,'#ffe6ff80')});
+ for(let i=0;i<39;i++){
+ const a=i*2.39996+.025*motion,d=164+(i*115%247);
+ circle(Math.cos(a)*d,330+Math.sin(a)*d,1+i%3*.6,['#fff9ec76','#fbb4f966','#eec7ff42'][i%3]);
+ }
+ if(t<1.87)label(t);
+ if(t>1.35&&t<2.35){
+ const flash=phase(t,1.35,2.35);c.save();c.globalAlpha=Math.sin(pi*flash)**2;
+ circle(-84,361,410*flash,gradient(-84,361,410*flash,['#fff1ac','#ffbc95a3','#ffe7a900']));c.restore();
+ }
+ if(reveal>0){
+ const rise=out(phase(t,1.58,2.28)),cy=308;
+ group(0,cy,pop(reveal),0,()=>{
+ circle(0,7,145,'#34117b61');circle(0,0,146,'#fff6d5');circle(0,0,141,gradient(-20,-40,210,['#a2ffe1','#14d9bc','#008d95']));
+ for(let i=0;i<14;i++)group(0,0,1,i*tau/14+.13*t,()=>path('M0 0L-11 -139Q0 -141 11 -139Z','#eefff720'));
+ });
+ if(rise>0){
+ c.save();c.beginPath();c.arc(0,cy,141,0,pi);c.lineTo(-170,cy);c.lineTo(-170,30);c.lineTo(170,30);c.lineTo(170,cy);c.closePath();c.clip();
+ const h=332*mascot.naturalHeight/mascot.naturalWidth;
+ c.drawImage(mascot,-166,cy+147-h+355*(1-rise),332,h);
+ c.restore();
+ }
+ const burst=phase(t,1.72,2.86);
+ if(burst>0&&burst<1)for(let i=0;i<26;i++){
+ const a=i*tau/26+.13, d=117+out(burst)*(67+i*47%104);
+ group(Math.cos(a)*d,cy+Math.sin(a)*d,Math.sin(pi*burst),a+burst*4,()=>rect(-2,-6,4,12,2,['#fddb5e','#fc85ab','#50e8c8','#fff2fe'][i%4]));
+ }
+ [[-139,231,-.32],[139,350,.3],[108,159,.2]].forEach(([x,y,r],i)=>{
+ const f=phase(t,1.86+i*.13,2.41+i*.13);group(x*pop(f),cy+(y-cy)*pop(f)+Math.sin(t*1.8+i*2)*3,pop(f),r+(1-f)*-1.3,()=>medallion(i));
+ });
+ [[-102,126,10],[150,247,13],[-157,370,8],[88,444,8],[-74,458,5],[-138,159,4],[134,112,4]].forEach(([x,y,r],i)=>star(x,y,r*(.83+.24*Math.sin(3*t+i))*reveal,i%2?'#fffbcd':'#ffdf57',.16));
+ const glint=phase(t,2.16,3.02);
+ if(glint>0&&glint<1)star(48+26*glint,222-8*glint,Math.sin(pi*glint)**2*15,'white',glint*.56);
+ const up=phase(t,2.06,2.7);
+ group(0,522+46*(1-out(up)),pop(up),-.025,()=>{
+ c.shadowColor='#230e763d';c.shadowOffsetY=5*S;c.shadowBlur=2*S;
+ const pen=out(phase(t,2.54,2.97));
+ c.drawImage(logo,0,0,392,72,-161,-39,322,59.14);
+ if(pen>0)c.drawImage(logo,222,72,104*pen,22,21.36,20.14,85.43*pen,18.07);
+ if(pen>0&&pen<1)star(21+85*pen,26+7*Math.sin(pi*pen),7*Math.sin(pi*pen),'#ffffdb');
+ });
+ const final=smooth(phase(t,2.56,3.18));
+ c.save();c.globalAlpha=final;
+ words('Küçük yazılar. Büyük kararlar.',0,588+14*(1-final),19,700,'#fffaf3');
+ c.globalAlpha=smooth(phase(t,2.85,3.44));
+ words('Etikette senin için önemli olanı gör.',0,615,15,500,'#f8efff');
+ c.restore();
+ }else{
+ star(-141,165,11,'#ffdf57');star(132,208,8,'#fff7c2');star(95,527,9,'#fff7c2');
+ }
+}
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+let start=0,frame,ready=false,at=0;
+function resize(){
+ const scale=Math.min(devicePixelRatio||1,3);
+ cv.width=Math.round(cv.clientWidth*scale);cv.height=Math.round(cv.clientHeight*scale);
+ if(ready)draw(at,at+delay);
+}
+function finish(){
+ cancelAnimationFrame(frame);at=3.8;if(ready)draw(at,at+delay);
+ $('#skip').hidden=true;$('#go').hidden=false;
+}
+let delay=0;
+function tick(now){
+ const elapsed=(now-start)/1000;
+ delay=Math.min(0.8,Math.max(0,elapsed-1.1));at=elapsed-delay;
+ if(at>=3.8){finish();return}
+ draw(at,elapsed);frame=requestAnimationFrame(tick);
+}
+function play(){
+ cancelAnimationFrame(frame);$('#go').hidden=true;$('#skip').hidden=false;
+ start=performance.now();tick(start);
+}
+$('#skip').onclick=()=>{finish();$('#meet').focus()};
+$('#replay').onclick=play;
+$('#meet').onclick=()=>{$('#details').hidden=false;$('#details').scrollTop=0;$('#go').hidden=true;$('#back').focus()};
+$('#back').onclick=()=>{$('#details').hidden=true;$('#go').hidden=false;$('#meet').focus()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#details').hidden)$('#back').click();else if(!$('#skip').hidden)finish()}});
+reduced.addEventListener('change',()=>{if(reduced.matches&&$('#details').hidden)finish()});
+window.addEventListener('resize',resize);
+Promise.all([mascot.decode(),logo.decode()]).then(()=>{
+ ready=true;resize();if(reduced.matches||at>=3.8)finish();else play();
+}).catch(()=>{cv.replaceWith(Object.assign(document.createElement('p'),{textContent:'RafSkoru • Küçük yazılar. Büyük kararlar.'}));finish()});
+</script></body></html>

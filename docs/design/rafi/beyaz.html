@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="tr"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>RafSkoru · Rafi’yle tanış</title>
+<style>
+*{box-sizing:border-box}body{margin:0;display:grid;place-items:center;height:100vh;height:100dvh;color:#133b3d;font:16px/1.4 "Segoe UI",system-ui,sans-serif;background:#f0f7f5}
+main{position:relative;background:white;box-shadow:0 22px 90px #15443e1f,0 0 0 1px #144c4310;overflow:hidden;border-radius:36px;height:94%;width:min(100%,47vh);width:min(100%,47dvh)}
+canvas{width:100%;height:100%;display:block}
+button{border:0;background:none;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:8px;color:inherit;font:inherit;font-weight:650;cursor:pointer;padding:0 12px;border-radius:14px;touch-action:manipulation}
+button:active{transform:translateY(2px)}:focus-visible{outline:3px solid #e8970d;outline-offset:2px}button:hover{background:#effaf8}
+[hidden]{display:none!important}#skip,#sound{position:absolute;top:max(10px,env(safe-area-inset-top));font-size:14px;color:#245956}#skip{right:10px}#sound{left:10px;background:#f1f7f5;border-radius:24px;font-size:13px}
+#sound[aria-pressed=true]{background:#dbf9ed;color:#06685a}
+#go{position:absolute;bottom:max(3%,env(safe-area-inset-bottom));left:9%;width:82%;text-align:center}
+.cta{background:#007a69;color:white;border-radius:18px;font-size:17px;font-weight:700;box-shadow:0 5px 0 #005449,0 10px 20px #05685626;gap:18px;width:100%;min-height:clamp(44px,6.7vh,58px)}
+.cta:hover{background:#066c5f}.cta:active{box-shadow:0 2px 0 #074c41}
+#replay{font-size:14px;color:#476461;margin-top:8px}
+#profile{display:flex;flex-direction:column;position:absolute;inset:0;background:white;overflow:hidden}
+header{display:flex;align-items:center;gap:12px;padding:max(18px,env(safe-area-inset-top)) 5% 14px}
+#avatar{width:70px;height:70px;flex:none}header b{font-size:18px;letter-spacing:-.4px}
+header span{display:block;color:#4c6966;font-size:14px;margin-top:2px}
+#close{padding:0;width:44px;margin-left:auto;background:#f1f7f5;border-radius:50%;flex:none}
+#progress{display:flex;gap:6px;margin:0 6% 6px}#progress i{height:5px;border-radius:6px;flex:1;background:#e4efec}#progress i.active{background:#00937b}
+article{overflow:auto;flex:1;min-height:0;padding:12px 6% 22px;scrollbar-width:thin;overscroll-behavior:contain}
+h1{font-size:clamp(23px,3.2vh,29px);line-height:1.16;letter-spacing:-.8px;margin:6px 0 10px}
+p{margin:0;color:#476461;font-size:15px}h1:focus{outline:none}
+#options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:18px}
+#options.long{grid-template-columns:1fr}
+label{position:relative;display:flex;align-items:center;gap:9px;border:1.5px solid #d9e7e4;min-height:52px;border-radius:15px;padding:10px 11px;font-size:15px;font-weight:600;line-height:1.25;cursor:pointer}
+label:has(:checked){background:#e4fbf4;color:#005f50;border-color:#008574;box-shadow:inset 0 0 0 .5px #008574}
+label:has(:focus-visible){outline:3px solid #f99831}
+input{flex:none;appearance:none;height:20px;width:20px;margin:0;border-radius:7px;border:1.5px solid #a5bdb9;cursor:pointer}
+input:checked{background:#007c6b;border-color:#007c6b}input:checked:after{display:block;content:"";margin:2px 6px;width:5px;height:10px;border:solid white;border-width:0 2px 2px 0;transform:rotate(45deg)}
+label svg{flex:none;margin-left:auto}footer{border-top:1px solid #ecf2f1;padding:12px 6% max(18px,env(safe-area-inset-bottom));box-shadow:0 -10px 18px #22453904}
+footer p{font-size:13px;margin-bottom:12px}footer div{display:flex;gap:12px}#prev{background:#eef6f4}
+#summary p{margin-top:10px}#summary button{font-size:14px;color:#006d60;padding:0 4px}#summary .clear{color:#914530;margin-left:10px}
+#summary h2{font-size:19px;margin:4px 0 12px}section{padding:16px 0;border-top:1px solid #dfece7;margin-top:14px}
+small{color:#526e6c;font-weight:700;letter-spacing:.6px;font-size:12px}
+.fact{margin:8px 0;padding:12px 14px;background:#eef6f4;border-radius:15px;font-size:15px}
+.fact.warn{background:#ffeadf;color:#732c15}.fact.trace{background:#fff4d4;color:#66401d}
+#summary .fact p{margin-top:2px;color:inherit;font-size:14px}
+summary{cursor:pointer;font-weight:650;color:#007563;padding:8px 0}
+@media(max-width:600px){main{border-radius:0;box-shadow:none;height:100%;width:100%}}
+@media(max-height:680px){header{padding-top:max(8px,env(safe-area-inset-top));padding-bottom:6px}#avatar{width:58px;height:58px}label{font-size:14px;padding:8px;min-height:46px}#options{gap:7px}#go{bottom:max(8px,env(safe-area-inset-bottom))}footer{padding-top:8px}#replay{margin-top:4px}}
+@media(max-height:500px){#go{bottom:3px;display:flex;gap:12px;justify-content:center;align-items:center}.cta,#replay{font-size:14px;width:auto;flex:1}#skip,#sound{top:3px}footer{padding-bottom:8px}footer p{margin-bottom:4px}header{padding-block:2px}}
+@media(max-width:355px){label svg{display:none}header{gap:7px}header b{font-size:16px}label{font-size:14px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style></head><body>
+<main>
+<canvas id="scene" role="img" aria-label="Büyüteç etiketteki yumurta uyarısını vurguluyor. Rafi’nin üzerinde buğday, yumurta ve süt var. RafSkoru. Küçük yazılar. Büyük kararlar."></canvas>
+<button id="sound" aria-pressed="false"><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><path id="waves" d="M16 9l6 6m-6 0 6-6"/></svg><span>Sesi aç</span></button>
+<button id="skip">Atla ↗</button>
+<div id="go" hidden>
+<button type="button" id="meet" class="cta">Rafi’yle tanış <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
+<button type="button" class="again" id="replay"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4v6h6M3 10a9 9 0 1 1 1 7"/></svg>Tekrar izle</button>
+</div>
+
+<form id="profile" hidden autocomplete="off">
+<header><canvas id="avatar" width="210" height="210" aria-hidden="true"></canvas><div><b>Merhaba, ben Rafi!</b><span id="step"></span></div>
+<button type="button" id="close" aria-label="Açılışa dön"><svg width="19" height="19" viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" stroke-width="2.4" aria-hidden="true"><path d="M5 5l14 14M5 19 19 5"/></svg></button></header>
+<div id="progress" aria-hidden="true"><i></i><i></i><i></i></div>
+<article><h1 id="title" tabindex="-1"></h1><p id="help"></p>
+<div id="options" role="group" aria-labelledby="title"></div>
+<div id="summary" hidden></div>
+</article>
+<footer><p id="privacy">Bu bir önizleme. Seçimlerin yalnızca bu sayfa açıkken hatırlanır.</p>
+<div><button type="button" id="prev">Geri</button><button class="cta" id="next" type="submit">Devam et →</button></div>
+</footer></form>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+const options=[[["egg","Yumurta"],["milk","Süt"],["lactose","Laktoz"],["gluten_wheat","Gluten / Buğday"],["soy","Soya"],["peanut","Fıstık"],["tree_nuts","Fındık / Ağaç yemişleri"],["sesame","Susam"],["fish","Balık"],["shellfish","Kabuklu deniz ürünleri"]],[["blood_sugar_diabetes","Kan şekeri hassasiyeti / Diyabet"],["hypertension_sodium","Hipertansiyon / Sodyum hassasiyeti"],["cardiovascular","Kalp-damar hassasiyeti"],["celiac_gluten","Çölyak / Gluten hassasiyeti"],["kidney_sensitivity","Böbrek hassasiyeti"],["cholesterol_saturated_fat","Kolesterol / Doymuş yağ hassasiyeti"]],[["less_sugar","Daha az şeker"],["less_salt","Daha az tuz"],["less_additives","Daha az katkı maddesi"],["less_ultra_processed","Daha az ultra işlenmiş ürün"],["high_protein","Yüksek protein tercihi"],["child_safe_selection","Çocuklar için daha dikkatli seçim"],["clean_label","Temiz içerik tercihi"]]];
+
+// A short, synthesized musical signature. No external audio or network requests.
+const rate=48000;
+function score(jump=false){
+ const samples=new Float32Array(Math.round(rate*(jump?1.1:4.65)));
+ function bell(on,hz,vol,duration,bend=0){
+  let start=Math.floor(on*rate),end=Math.min(samples.length-start,Math.floor(duration*rate));
+  for(let i=0;i<end;i++){
+   const t=i/rate,u=i/end,ang=2*Math.PI*(hz*t+bend*.09*(1-Math.exp(-t/.09)));
+   const envelope=(1-Math.exp(-t*240))*Math.exp(-4.8*u)*Math.min(1,20*(1-u));
+   samples[start+i]+=vol*envelope*(Math.sin(ang)+.26*Math.sin(ang*2.005)*Math.exp(-12*t)+.11*Math.sin(ang*3.03)*Math.exp(-24*t));
+  }
+ }
+ if(jump){
+  bell(.05,280,.11,.17,120);bell(.14,782,.18,.38,-510);bell(.56,392,.12,.45);bell(.65,987.77,.085,.43);
+ }else{
+  bell(.15,392,.095,.54,-85);bell(.4,493.88,.095,.5);bell(.92,659.25,.14,.75);
+  bell(.94,1318.51,.036,.45);bell(2.3,293.66,.11,.6,-150);bell(2.51,392,.16,.72,-47);
+  bell(2.73,493.88,.135,.55);bell(2.87,587.33,.1,.58);bell(3.01,739.99,.1,.57);
+  bell(3.27,392,.12,1.29);bell(3.3,587.33,.07,1.22);bell(3.35,783.99,.15,1.16);bell(3.65,1567.98,.04,.88);
+ }
+ for(let i=Math.floor(.106*rate);i<samples.length;i++)samples[i]+=samples[i-Math.floor(.106*rate)]*.11;
+ return samples;
+}
+const jingle=score(),bounce=score(true);
+let audio,source,enabled=false;
+function stopSound(){if(source){source.stop();source=null}}
+function sound(data,offset=0){
+ stopSound();if(!enabled||offset>=data.length/rate)return;
+ const buf=audio.createBuffer(1,data.length,rate);buf.copyToChannel(data,0);
+ source=audio.createBufferSource();source.buffer=buf;source.connect(audio.destination);source.start(0,offset);
+}
+$('#sound').onclick=async()=>{
+ if(!ready||jumping)return;
+ if(!enabled){
+  try{
+   audio??=new (window.AudioContext||window.webkitAudioContext)();
+   await audio.resume();enabled=true;
+   if(!$('#go').hidden){if(reduced.matches)sound(jingle);else play()}
+   else sound(jingle,(performance.now()-start)/1000);
+  }catch{enabled=false;$('#sound span').textContent='Ses açılamadı';return}
+ }else{enabled=false;stopSound()}
+ $('#sound').setAttribute('aria-pressed',String(enabled));
+ $('#sound span').textContent=enabled?'Sesi kapat':'Sesi aç';
+ $('#waves').setAttribute('d',enabled?'M16 8q4 4 0 8M19 5q7 7 0 14':'M16 9l6 6m-6 0 6-6');
+};
+
+const cv=$('#scene');let c=cv.getContext('2d',{alpha:false}), mascot=new Image(),logo=new Image();
+mascot.src='rafi.png';logo.src='rafskoru-beyaz.svg';
+const pi=Math.PI,tau=pi*2, clamp=x=>Math.max(0,Math.min(1,x)), mix=(a,b,f)=>a+(b-a)*f;
+const phase=(t,a,b)=>clamp((t-a)/(b-a)), smooth=f=>f*f*(3-2*f), out=f=>1-(1-f)**3;
+const pop=f=>1+2.3*(f-1)**3+1.3*(f-1)**2;
+function group(x,y,s,r,fn){if(s<=0)return;c.save();c.translate(x,y);c.scale(s,s);c.rotate(r);fn();c.restore()}
+function fill(col){c.fillStyle=col;c.fill()}
+function circle(x,y,r,col){c.beginPath();c.arc(x,y,r,0,tau);fill(col)}
+function rect(x,y,w,h,r,col){c.beginPath();c.roundRect(x,y,w,h,r);fill(col)}
+function path(d,col,w=0){const p=new Path2D(d);if(w){c.lineWidth=w;c.strokeStyle=col;c.stroke(p)}else{c.fillStyle=col;c.fill(p)}}
+function words(txt,x,y,size,weight=600,col='#251439',align='center'){c.fillStyle=col;c.font=weight+' '+size+'px "Segoe UI",system-ui,sans-serif';c.textAlign=align;c.fillText(txt,x,y)}
+function star(x,y,r,col,a=0){group(x,y,r/10,a,()=>path('M0 -12Q1 -1 10 0Q1 1 0 12Q-1 1 -10 0Q-1 -1 0 -12',col))}
+function gradient(x,y,r,colors){let g=c.createRadialGradient(x,y,0,x,y,r);colors.forEach((col,i)=>g.addColorStop(i/(colors.length-1),col));return g}
+function label(t){
+ const f=phase(t,0,.48), zoom=phase(t,1.36,1.87),read=smooth(phase(t,.28,1.01));
+ c.save();c.globalAlpha=1-smooth(phase(t,1.32,1.63));words('Etikette ne var?',0,199+12*(1-out(f)),26,800,'#153d40');c.restore();
+ group(0,365+60*(1-out(f)),.73+.27*pop(f)+zoom*zoom*1.8,-.105+.07*read,()=>{
+ c.globalAlpha=1-smooth(zoom);
+ rect(-139,-98,278,220,22,'#217a6415');rect(-139,-110,278,220,22,'#ffdca0');rect(-139,-114,278,218,22,'#fff8e8');
+ rect(-139,-114,278,42,[22,22,0,0],'#ffdf57');
+ words('İçindekiler',-114,-86,18,800,'#3b1a48','left');
+ function print(){
+ words('Mısır unu, buğday unu (gluten), şeker,',-114,-38,12,600,'#49355a','left');
+ words('portakal tozu, tuz.',-114,-19,12,600,'#49355a','left');
+ rect(-117,-4,203*read,20,3,'#ffe17e');
+ words('Eser miktarda yumurta içerebilir.',-114,10,12,700,'#33124e','left');
+ [216,188,209,140].forEach((w,i)=>rect(-114,32+i*14,w,5,3,'#cfc1bd'));
+ }
+ print();
+ const x=mix(58,-4,read),y=mix(-45,6,read);
+ group(x,y,pop(phase(t,.15,.51)),0,()=>{
+ path('M34 35L75 80','#044960',21);path('M34 33L75 78','#13c6b3',15);
+ circle(0,4,58,'#063e5a');circle(0,0,58,'#14c9b3');circle(0,0,52,'#096d72');circle(0,0,49,'#fffbec');
+ c.save();c.beginPath();c.arc(0,0,49,0,tau);c.clip();c.scale(1.55,1.55);c.translate(-x,-y);print();c.restore();
+ c.save();c.globalAlpha=smooth(phase(t,.72,.98));
+ circle(0,0,49,'#fffbec');
+ words('Eser',0,-20,15,600);words('miktarda',0,-4,15,600);
+ rect(-42,0,84,21,5,'#ffe17e');words('yumurta',0,16,18,800);words('içerebilir',0,33,14,600);c.restore();
+ path('M-38 -12Q-32 -32 -13 -37','#ffffff',5);
+ });
+ });
+}
+
+function food(i){
+ const tone=['#fff0c4','#ffe1cf','#e1f4ff'][i];
+ c.save();c.shadowColor='#1e686927';c.shadowBlur=8;c.shadowOffsetY=4;circle(0,0,31,'white');c.restore();
+ circle(0,0,28,tone);
+ if(i===0){
+  group(0,-1,1.1,.45,()=>{
+   path('M0 19V-13','#ad5d0b',2.3);
+   for(let j=0;j<3;j++)group(0,12-j*7,1,0,()=>{
+    path('M0 0 Q-10 0 -10 -10 Q-1 -9 0 0','#db7612');
+    path('M0 0 Q10 0 10 -10 Q1 -9 0 0','#f69f10');
+    path('M-8 -8 L-5 -6 M8 -8 L5 -6','#ffcb53',1.4);
+   });
+   path('M0 -10Q-8 -14 0 -22Q8 -14 0 -10','#ed8c0b');
+  });
+ }else if(i===1){
+  group(0,-1,1.14,.18,()=>{
+   path('M0 -19C-9 -19 -15 -3 -15 4C-15 23 15 23 15 4C15 -3 9 -19 0 -19','#db9057',2);
+   path('M0 -19C-9 -19 -15 -3 -15 4C-15 23 15 23 15 4C15 -3 9 -19 0 -19','#fffef4');
+   circle(0,3,9,gradient(-3,0,11,['#ffdc4f','#ffad12','#fe8510']));circle(-3,0,1.9,'#fff3a1');
+  });
+ }else{
+  group(0,0,1.1,.13,()=>{
+   const shape='M-6 -15H6V-9 Q12 -3 12 2V15 Q12 19 8 19H-8Q-12 19 -12 15V2Q-12 -3 -6 -9Z';
+   path(shape,'#4888b4',2.3);path(shape,'#fff');
+   rect(-8,-20,16,6,2,'#257dbe');rect(-6,-19,9,1.5,1,'#6dcff6');
+   path('M-11 1Q-5 -1 0 1T11 1V12H-11Z','#67c1eb');
+   path('M0 1C-12 14 12 14 0 1','white');
+   path('M-7 -3L-5 -6','#b6e4fa',1.8);
+  });
+ }
+ words(['Buğday','Yumurta','Süt'][i],0,49,14,700,'#234747');
+}
+function portrait(rise=1,scale=1){
+ group(0,0,scale,0,()=>{
+  c.save();c.shadowColor='#11837321';c.shadowBlur=14;c.shadowOffsetY=6;
+  circle(0,0,146,'#fff');c.restore();
+  circle(0,0,141,gradient(-25,-38,226,['#edfff8','#97eed2','#2ccab2']));
+  for(let i=0;i<14;i++)group(0,0,1,i*tau/14,()=>path('M0 0L-11 -139Q0 -141 11 -139Z','#eefff726'));
+  c.save();c.beginPath();c.arc(0,0,141,0,pi);c.lineTo(-170,0);c.lineTo(-170,-217);c.lineTo(170,-217);c.lineTo(170,0);c.closePath();c.clip();
+  const h=332*mascot.naturalHeight/mascot.naturalWidth;
+  c.drawImage(mascot,-166,147-h+355*(1-rise),332,h);c.restore();
+ });
+}
+function badge(){
+ const old=c;c=$('#avatar').getContext('2d');c.clearRect(0,0,210,210);
+ group(105,115,210/346,0,()=>portrait());c=old;
+}
+function draw(t,motion=t,jump=0,dest=null){
+ const W=cv.width,H=cv.height,S=Math.min(W/390,H/800),reveal=phase(t,1.46,2.04);
+ c.setTransform(S,0,0,S,W/2,H/2-400*S);c.lineCap=c.lineJoin='round';c.imageSmoothingQuality='high';
+ c.fillStyle='#fff';c.fillRect(-W/S,400-H/S,2*W/S,2*H/S);
+ const cy=332;
+ if(t<1.87){
+  star(-132,158,9,'#ffb638');star(121,211,7,'#25b99f');star(98,530,8,'#ffd14a');
+  for(let i=0;i<7;i++)circle(160*Math.cos(i),363+158*Math.sin(i),2.6,i%2?'#ffc157':'#69d7b6');
+  label(t);
+ }
+ if(!reveal)return;
+ const fade=1-smooth(phase(jump,.04,.39)),rise=out(phase(t,1.58,2.28));
+ c.save();c.globalAlpha=fade;
+ const burst=phase(t,1.72,2.86);
+ if(burst>0&&burst<1)for(let i=0;i<26;i++){
+  const a=i*tau/26+.13,d=107+out(burst)*(67+i*47%100);
+  group(Math.cos(a)*d,cy+Math.sin(a)*d,Math.sin(pi*burst),a+burst*4,()=>rect(-2,-6,4,12,2,['#ffc440','#fc85ab','#36cba5','#9a8ff8'][i%4]));
+ }
+ [[-163,276,9],[146,266,11],[-145,382,7],[115,441,9],[-98,453,5],[-61,100,5],[59,124,5]].forEach(([x,y,r],i)=>star(x,y,r*(.83+.24*Math.sin(3*t+i))*reveal,i%2?'#15bd9e':'#fdb82b',.16));
+ const up=phase(t,2.12,2.76);
+ group(0,518+46*(1-out(up)),pop(up),-.022,()=>{
+  const pen=out(phase(t,2.54,2.97));
+  c.drawImage(logo,0,0,392,72,-161,-39,322,59.14);
+  if(pen>0)c.drawImage(logo,222,72,104*pen,22,21.36,20.14,85.43*pen,18.07);
+  if(pen>0&&pen<1)star(21+85*pen,26+7*Math.sin(pi*pen),7*Math.sin(pi*pen),'#ffbf3f');
+ });
+ const final=smooth(phase(t,2.58,3.18));
+ c.globalAlpha=final*fade;
+ words('Küçük yazılar. Büyük kararlar.',0,582+14*(1-final),20,750,'#183b3b');
+ c.globalAlpha=smooth(phase(t,2.85,3.44))*fade;
+ words('Etikette senin için önemli olanı gör.',0,610,15,500,'#476562');c.restore();
+ if(jump===0){
+  group(0,cy,.856,0,()=>portrait(rise,pop(reveal)));
+  const glint=phase(t,2.16,3.02);
+  if(glint>0&&glint<1)star(41+26*glint,254-8*glint,Math.sin(pi*glint)**2*14,'white',glint*.56);
+  c.save();c.globalAlpha=smooth(phase(t,1.86,2.45));c.setLineDash([2,7]);
+  path('M-128 129Q-85 80 0 93Q85 80 128 129','#9bded0',2);c.restore();
+  [[-126,128],[0,90],[126,128]].forEach(([x,y],i)=>{
+   const u=phase(t,1.88+i*.14,2.36+i*.14),f=pop(u);
+   group(x*f,y+33*(1-f)+Math.sin(motion*1.8+i*2)*2,f,(1-f)*-.51,()=>food(i));
+  });
+ }else{
+  const landing=smooth(phase(jump,.14,.84)),lift=phase(jump,.14,.84);
+  const destX=(dest.x-W/2)/S,destY=(dest.y-H/2)/S+400;
+  const hop=-4*lift*(1-lift)*Math.min(106,(cy-destY)*.44);
+  const bob=jump<.14?12*smooth(jump/.14):jump<.84?12*(1-landing):6*Math.sin((jump-.84)*pi/.16);
+  const mag=mix(.856,dest.size/S/346,landing)+.035*Math.sin(lift*pi);
+  const apex=(12-H/2)/S+400+188*mag;
+  group(destX*landing+31*Math.sin(lift*pi),Math.max(apex,mix(cy,destY,landing)+bob+hop),mag,-.09*Math.sin(pi*lift),()=>portrait());
+ }
+}
+
+const reduced=matchMedia('(prefers-reduced-motion: reduce)'),form=$('#profile'),avatar=$('#avatar');
+let start=0,frame,ready=false,at=0,delay=0,jumping=false,current=0;
+let saved=new Set(),chosen=new Set();
+const steps=[
+ ['Alerjenler','Hangi içeriklere dikkat edelim?','Senin ve ailen için önemli olanları seç. Etikette bu bilgileri öne çıkarayım.'],
+ ['Hassasiyetler','Neleri takip ediyorsun?','Beslenme düzenin için önemli olan başlıkları seçebilirsin. Bu adım isteğe bağlı.'],
+ ['Tercihler','Rafta önceliğin ne?','Kendin ve ailen için ürün seçerken nelere dikkat ettiğini belirt.'],
+ ['Profil özeti','İşte profilin','']
+];
+const labels=new Map(options.flat());
+function resize(){
+ if(cv.hidden)return;
+ const scale=Math.min(devicePixelRatio||1,3);
+ cv.width=Math.round(cv.clientWidth*scale);cv.height=Math.round(cv.clientHeight*scale);
+ if(ready&&!jumping&&!cv.hidden)draw(at,at+delay);
+}
+function finish(){
+ cancelAnimationFrame(frame);at=3.8;if(ready)draw(at,at+delay);
+ $('#skip').hidden=true;$('#go').hidden=false;$('#sound').hidden=false;
+}
+function tick(now){
+ const elapsed=(now-start)/1000;
+ delay=Math.min(.8,Math.max(0,elapsed-1.1));at=elapsed-delay;
+ if(at>=3.8){finish();return}
+ draw(at,elapsed);frame=requestAnimationFrame(tick);
+}
+function play(){
+ if(!ready||jumping)return;
+ cancelAnimationFrame(frame);$('#go').hidden=true;$('#skip').hidden=false;
+ sound(jingle);start=performance.now();tick(start);
+}
+function report(){
+ const has=k=>saved.has(k);
+ const values=options.flat().filter(([k])=>has(k)).map(([,label])=>label);
+ const fact=(title,body,style='')=>'<div class="fact '+style+'"><b>'+title+'</b><p>'+body+'</p></div>';
+ const unspecified=options[0].filter(([k])=>has(k)&&!['egg','gluten_wheat'].includes(k)).map(([,label])=>label);
+ const gluten=has('gluten_wheat')||has('celiac_gluten');
+ let text='<p>'+(values.length?values.join(' · '):'Kişisel seçim yapmadın. Genel etiket bilgilerini inceleyebilirsin.')+'</p><button type="button" id="edit">Profili düzenle</button>';
+ if(values.length)text+='<button type="button" id="wipe" class="clear">Seçimleri temizle</button>';
+ text+='<section><small>ÖRNEK ÜRÜN · TEMSİLÎ VERİ</small><h2>Portakallı tahıl gevreği</h2>';
+ text+=fact('Buğday (gluten) içerir',gluten?'Seçtiğin başlıklardan biri. Etikette buğday unu yazıyor.':'Etikette buğday unu yazıyor.','warn');
+ text+=fact('Eser miktarda yumurta içerebilir',has('egg')?'Yumurta seçimine ilişkin ambalaj uyarısı.':'Bu ifade ambalajdaki olası çapraz temas uyarısıdır.','trace');
+ if(unspecified.length)text+=fact('Bu örnekte beyan yok',unspecified.join(', ')+'. Bilgi eksikliği bu içeriklerin bulunmadığını göstermez.');
+ if(has('blood_sugar_diabetes')||has('less_sugar'))text+=fact('Şekerler','30 g porsiyonda 3,6 g, 100 g üründe 12 g. Eklenen şeker miktarı belirtilmemiş.');
+ if(has('hypertension_sodium')||has('less_salt'))text+=fact('Tuz','30 g porsiyonda 0,15 g, 100 g üründe 0,5 g.');
+ if(has('child_safe_selection'))text+=fact('Aile için porsiyon bilgisi','30 g gevrekte 3,6 g şeker, 1,8 g lif ve 0,15 g tuz var. Eklediğin süt bu hesaba dahil değil.');
+ const rest=options.slice(1).flat().filter(([k])=>has(k)&&!['blood_sugar_diabetes','hypertension_sodium','celiac_gluten','less_sugar','less_salt','child_safe_selection'].includes(k));
+ if(rest.length)text+=fact('Örnekte değerlendirilmedi',rest.map(([,label])=>label).join(' · '));
+ text+='<details><summary>Örnek etiketi oku</summary><p>Mısır unu, buğday unu (gluten), şeker, portakal tozu, tuz. Eser miktarda yumurta içerebilir.</p><p>100 g için şekerler 12 g, lif 6 g, tuz 0,5 g. Bir porsiyon 30 g.</p></details><p>Üretim hattı bilgisi yok. Beyan bulunmaması çapraz temas riskini dışlamaz. Bu örnek kişisel uygunluk kararı vermez. Güncel ambalajı kontrol et.</p></section>';
+ $('#summary').innerHTML=text;
+ $('#edit').onclick=()=>{chosen=new Set(saved);step(0)};
+ if($('#wipe'))$('#wipe').onclick=()=>{saved.clear();chosen.clear();step(3)};
+}
+function step(index,focus=true){
+ current=index;const end=index===3;
+ $('#title').textContent=steps[index][1];$('#help').textContent=steps[index][2];
+ $('#step').textContent=(end?'':(index+1)+' / 3  ·  ')+steps[index][0];
+ $('header b').textContent=index===0?'Merhaba, ben Rafi!':(end?'Seçimlerini görelim':'Profilini oluşturalım');
+ $('#progress').hidden=end;document.querySelectorAll('#progress i').forEach((bar,i)=>bar.classList.toggle('active',i<=index));
+ $('#summary').hidden=!end;$('#options').hidden=end;
+ $('#options').classList.toggle('long',index>0);
+ $('#prev').hidden=end;$('#next').textContent=end?'Açılışa dön':index===2?'Kaydet ve örneği gör':'Devam et  →';
+ $('#prev').textContent=index===0?'Vazgeç':'Geri';
+ $('#options').replaceChildren();
+ if(end)report();else{
+  $('#summary').replaceChildren();
+  for(const [key,label] of options[index]){
+   const row=document.createElement('label'),box=document.createElement('input');box.type='checkbox';box.value=key;box.checked=chosen.has(key);
+   box.onchange=()=>box.checked?chosen.add(key):chosen.delete(key);
+   row.append(box,document.createTextNode(label));$('#options').append(row);
+  }
+ }
+ $('article').scrollTop=0;if(focus)$('#title').focus({preventScroll:true});
+}
+function openForm(){
+ jumping=false;form.hidden=false;form.removeAttribute('style');avatar.style.visibility='';
+ form.inert=false;cv.hidden=true;$('#title').focus({preventScroll:true});
+}
+function jumpToForm(){
+ if(jumping||!ready)return;
+ chosen=new Set(saved);step(0,false);stopSound();sound(bounce);
+ $('#go').hidden=true;$('#sound').hidden=true;
+ form.hidden=false;
+ if(reduced.matches){openForm();return}
+ jumping=true;form.inert=true;form.style.background='transparent';form.style.opacity='0';avatar.style.visibility='hidden';
+ const box=avatar.getBoundingClientRect(),screen=cv.getBoundingClientRect(),ratio=cv.width/screen.width;
+ const target={x:(box.left-screen.left+box.width/2)*ratio,y:(box.top-screen.top+box.height*115/210)*ratio,size:box.width*ratio};
+ const from=performance.now();
+ function jump(now){
+  const f=clamp((now-from)/760);
+  if(f===1||reduced.matches){openForm();return}
+  draw(3.8,4.6,Math.max(.00001,f),target);
+  form.style.opacity=smooth(phase(f,.54,.97));
+  form.style.transform='translateY('+(1-out(phase(f,.48,.99)))*40+'px)';
+  frame=requestAnimationFrame(jump);
+ }
+ jump(from);
+}
+function closeForm(){
+ if(!ready){step(0);return}
+ cancelAnimationFrame(frame);jumping=false;form.hidden=true;form.inert=false;avatar.style.visibility='';form.removeAttribute('style');
+ cv.hidden=false;chosen=new Set(saved);$('#options').replaceChildren();$('#summary').replaceChildren();
+ stopSound();resize();finish();$('#meet').focus({preventScroll:true});
+}
+form.onsubmit=e=>{
+ e.preventDefault();if(jumping)return;
+ if(current===3){closeForm();return}
+ if(current===2)saved=new Set(chosen);step(current+1);
+};
+$('#prev').onclick=()=>current?step(current-1):closeForm();
+$('#close').onclick=closeForm;
+$('#skip').onclick=()=>{stopSound();finish();$('#meet').focus()};
+$('#replay').onclick=play;$('#meet').onclick=jumpToForm;
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!form.hidden)closeForm();else if(!$('#skip').hidden)$('#skip').click()}});
+reduced.addEventListener('change',()=>{if(reduced.matches&&form.hidden)finish()});
+window.addEventListener('resize',resize);
+Promise.all([mascot.decode(),logo.decode()]).then(()=>{
+ ready=true;resize();badge();if(reduced.matches||at>=3.8)finish();else play();
+}).catch(()=>{cv.hidden=true;$('#skip').hidden=true;$('#sound').hidden=true;form.hidden=false;step(0);$('#close').hidden=true});
+</script></body></html>
