@@ -26,7 +26,17 @@ Komutlar `apps/backend` klasöründen çalışır. `<B>` = açık parti klasör�
   → "iki okuması tamam" sayısı claude-is.json ürün sayısına eşit olmalı; değilse eksikleri yeniden okut.
 - Köken kontrolü: `imports/*.json` içinde `extractRead.model` = `label-reader (claude-sonnet-…)`,
   `verifyRead.model` = `codex (…)`.
-- `node scripts/label-pipeline/backup.mjs` (önce), sonra `npm run -s label:import -- <B>/imports/*.json`.
+- `node scripts/label-pipeline/backup.mjs` (önce).
+- **Emin olunamayanları ayır (proje sahibi kuralı, 2026-12-20: emin olunamayan ürün depoya
+  alınmaz).** Önce 4. adımdaki "Okunan değerden emin değilim" ölçütüne giren barkodları belirle
+  (iki okuma aynı olsa bile okuyucu notu tablo kayması, parlama, eksik hücre, başka ürün
+  fotoğrafı bildiriyorsa). Sonra:
+  `npx tsx scripts/label-pipeline/emin-olunamayan.mts "<B>" --ekle=<barkod,barkod> --kuru` → listeyi
+  oku; aynı komutu `--kuru` olmadan çalıştır. İçerik alanlarında (içindekiler, alerjen, eser, besin
+  değerleri) ayrışan, içindekileri iki okumada da olmayan veya notu başka ürün bildiren ürünleri
+  araç kendisi de ekler. Bu ürünlerin aktarım dosyası `imports-bekletilen/`e taşınır, fotoğrafları
+  `<B>/emin-olunamayan/` klasörüne (`LISTE.md` ile) kopyalanır.
+- Sonra `npm run -s label:import -- <B>/imports/*.json` (yalnız kalan, emin olunan ürünler).
 
 ## 4. Teyit listesi
 `data/label-store/teyit-listesi.md` sonuna, mevcut biçimde bir "kuyruk partisi N" bölümü ekle

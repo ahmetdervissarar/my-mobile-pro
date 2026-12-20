@@ -53,6 +53,8 @@ Gönüllü partisindeki gibi, kuyruk adımı yoktur. Codex'e yeni konuşmada şu
 - Köken kontrolünde `imports/*.json` içinde `photoSource` = `intake` olmalı (sahada çekilmiş
   fotoğraf); "koordinatör telefonu" bilgisi `<B>/manifest.json` (`collectedBy`) ve `durum.json`'da kalır.
 - Teyit listesine "telefon partisi <tarih>-t<n>" başlığıyla yazılır.
+- Emin olunamayan ürünler (3. adım) koordinatörün fotoğraf klasörüne kopyalanır:
+  `--hedef="<fotoğraf klasörü>/emin-olunamayanlar/<tarih>-t<n>"`. Koordinatör onlara ayrıca bakar.
 - 5. adım (sonraki OFF partisi) uygulanmaz; sıradaki telefon partisi 2. adımla hazırlanır.
 
 ## Gizlilik
