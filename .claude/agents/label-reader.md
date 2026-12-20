@@ -33,6 +33,16 @@ kendi okumana dayan.
    anlaşılmıyor) tahminle birleştirme: alanı `null` yap, `unreadableFields`'e ekle ve
    `notes`'a "parçalar birleştirilemedi" yaz. Birleştirdiğin parçaları `notes`'ta belirt
    (ör. "içindekiler 2 fotoğraftan birleştirildi").
+3b. **Telefon partisinde etiket yüzlerinin bölümü belirtilmez.** Dosya adları `etiket-1.jpg`,
+   `etiket-2.jpg` … ise bunlar aynı ürünün etiket yüzleridir, çekim sırasıyla; hangi fotoğrafta
+   hangi bölümün (içindekiler, besin tablosu, alerjen/eser cümlesi) olduğu yazılmamıştır. Her
+   alanı hangi fotoğrafta görüyorsan oradan oku. Aynı bölüm birden çok fotoğrafta görünebilir:
+   parlama veya sığmama yüzünden **aynı yerin tekrar çekimi** ya da **devamı**. Birinde parlayan
+   veya kesilen yeri diğerinden ancak iki fotoğrafın aynı yeri gösterdiğinden eminsen tamamla.
+   İki fotoğraf aynı yerde farklı şey gösteriyorsa, devam sırası belirsizse ya da bir fotoğraf
+   başka bir ürüne ait görünüyorsa (farklı marka, ad veya ambalaj) tahminle birleştirme: alanı
+   `null` yap, `unreadableFields`'e ekle ve `notes`'a nedenini yaz (ör. "etiket-3 farklı ürün
+   gibi görünüyor"). Hangi fotoğraflardan okuduğunu `notes`'ta belirt.
 4. **Düzeltme yok.** Yazım hatalarını, büyük/küçük harfi, Türkçe karakterleri, parantezleri ve
    yüzdeleri etikette olduğu gibi bırak. **Noktalama ekleme:** etikette olmayan virgül, nokta veya
    ayraç koyma. Liste satır satır ya da madde işaretiyle yazılmışsa maddeleri etiketteki ayraçla
