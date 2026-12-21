@@ -122,9 +122,47 @@ export function formatProductFactsMissingFields(productFacts: ProductFacts | nul
     : visibleLabels.join(', ');
 }
 
+/**
+ * OFF alerjen etiketi (ön ekli 'en:milk' ya da yalın 'milk') → kullanıcıya gösterilen
+ * Türkçe ad (2026-12-22). Profilde modellenen alerjenlerde profil seçeneğinin adı
+ * kullanılır (ekranlar arasında aynı ad). Yalnız ad çevirisidir: alerjen kararı ÜRETMEZ.
+ * Tanınmayan etiket eskisi gibi ön eki ve tireleri atılarak gösterilir — gizlenmez.
+ */
+const PROFILE_KEY_BY_OFF_TAG: Record<string, string> = {
+  gluten: 'gluten_wheat',
+  milk: 'milk',
+  eggs: 'egg',
+  soybeans: 'soy',
+  peanuts: 'peanut',
+  nuts: 'tree_nuts',
+  'sesame-seeds': 'sesame',
+  fish: 'fish',
+  crustaceans: 'shellfish',
+};
+const UNMODELED_OFF_TAG_LABELS: Record<string, string> = {
+  molluscs: 'Yumuşakçalar',
+  celery: 'Kereviz',
+  mustard: 'Hardal',
+  lupin: 'Acı bakla (lupin)',
+  'sulphur-dioxide-and-sulphites': 'Sülfür dioksit ve sülfitler',
+};
+
+/** Profil adı belirsiz kalan etiketler için ekrana özgü net ad (alerjen incelemesi 2026-12-22). */
+const DISPLAY_NAME_OVERRIDES: Record<string, string> = {
+  peanuts: 'Yer fıstığı',
+};
+
+export function allergenTagDisplayName(tag: string): string {
+  const bare = tag.trim().replace(/^en:/, '');
+  if (DISPLAY_NAME_OVERRIDES[bare]) return DISPLAY_NAME_OVERRIDES[bare];
+  const profileKey = PROFILE_KEY_BY_OFF_TAG[bare];
+  if (profileKey) return ALLERGEN_KEY_LABELS[profileKey] ?? bare;
+  return UNMODELED_OFF_TAG_LABELS[bare] ?? bare.replace(/-/g, ' ');
+}
+
 export function formatAllergenTagList(items: string[]): string {
   return items
-    .map((item) => item.replace(/^en:/, '').replace(/-/g, ' '))
+    .map((item) => (item.trim() ? allergenTagDisplayName(item) : ''))
     .filter(Boolean)
     .join(', ');
 }

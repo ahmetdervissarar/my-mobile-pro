@@ -20,7 +20,7 @@ import type { ProductFacts } from '../../price/types';
 import { evaluateProductRisks } from '../../riskEngine/riskEngine';
 import type { UserSensitivityProfile } from '../../userProfile/userProfileTypes';
 import { getAllergenStatusLine } from './allergenStatusLine';
-import { getAllergenBannerData, riskInputTextsFromFacts } from './helpers';
+import { allergenTagDisplayName, formatAllergenTagList, getAllergenBannerData, riskInputTextsFromFacts } from './helpers';
 
 const BANNED_POSITIVE = ['güvenli', 'içermez', 'garanti', 'sorun yok', 'temiz'];
 
@@ -87,7 +87,7 @@ const recognized = (declared: string[], traces: string[]) =>
   assert.ok(codes.includes('PROFILE_GLUTEN_ALLERGEN_MATCH'), 'beyandaki gluten profille eşleşmeli');
   assert.ok(!codes.includes('MISSING_ALLERGEN_INFO'), 'tanınan beyan varken "alerjen bilgisi eksik" denmemeli');
   assert.equal(banner.status, 'declared_contains');
-  assert.deepEqual(banner.declaredList, ['gluten']);
+  assert.deepEqual(banner.declaredList, ['Gluten / Buğday']);
 }
 
 // 2. İçerir + iz birlikte tanındı: susam profiline uyarı; kutu "içerir" listesini gösterir.
@@ -101,7 +101,7 @@ const recognized = (declared: string[], traces: string[]) =>
   const { codes, banner } = page(facts, profile(['sesame']));
   assert.ok(codes.includes('PROFILE_SESAME_ALLERGEN_MATCH'));
   assert.equal(banner.status, 'declared_contains');
-  assert.deepEqual(banner.traceList, ['sesame seeds']);
+  assert.deepEqual(banner.traceList, ['Susam']);
 }
 
 // 2b. Yalnız iz alanı okunmuş (backend 'present' üretmez): eşleşme var, "eksik" uyarısı kalır.
@@ -184,6 +184,19 @@ const recognized = (declared: string[], traces: string[]) =>
     if (!codes.some((code) => code.startsWith('PROFILE_') && code.endsWith('_ALLERGEN_MATCH'))) misses.push(`${term} (${tag})`);
   }
   assert.deepEqual(misses, [], 'sözlükte olup risk motorunun yakalamadığı öğe olmamalı');
+}
+
+// 7. Türkçe adlar (2026-12-22): ön ekli ve yalın OFF etiketi aynı Türkçe adı verir; tanınmayan etiket gizlenmez.
+{
+  assert.equal(allergenTagDisplayName('en:milk'), 'Süt');
+  assert.equal(allergenTagDisplayName('milk'), 'Süt');
+  assert.equal(allergenTagDisplayName('en:nuts'), 'Fındık / Ağaç yemişleri');
+  assert.equal(allergenTagDisplayName('en:crustaceans'), 'Kabuklu deniz ürünleri');
+  assert.equal(allergenTagDisplayName('en:mustard'), 'Hardal');
+  assert.equal(allergenTagDisplayName('en:peanuts'), 'Yer fıstığı');
+  assert.equal(allergenTagDisplayName('en:molluscs'), 'Yumuşakçalar');
+  assert.equal(allergenTagDisplayName('en:some-new-allergen'), 'some new allergen', 'tanınmayan etiket gösterilmeli');
+  assert.equal(formatAllergenTagList(['en:gluten', ' ', 'en:sesame-seeds']), 'Gluten / Buğday, Susam');
 }
 
 console.log('LABEL_STATEMENT_ALLERGEN_SMOKE_OK');

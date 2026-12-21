@@ -1099,4 +1099,92 @@ export const riskEngineScenarios: RiskEngineScenario[] = [
     expectedWarningCodes: ["MISSING_ALLERGEN_INFO"],
   },
 
+  // ── Senaryo 35 ───────────────────────────────────────────────────────────────
+  {
+    id: "scenario-35",
+    title: "Süt alerjisi + ultra işlenmiş (NOVA 4), içerikte süt yok — genel çapraz bulaşma notu",
+    description:
+      "2026-12-22 proje sahibi kararı: NOVA 4 üründe profilde alerjen varsa ve eşleşme yoksa genel çapraz bulaşma notu çıkar; belirli alerjen iddiası değildir, alerjen eşleşmesi üretmez.",
+    input: {
+      name: "mısır cipsi",
+      ingredients: "Mısır, bitkisel yağ, tuz, aroma verici",
+      allergenInfo: null,
+      allergens: ["en:gluten"],
+      additives: [],
+      novaGroup: 4,
+      userProfile: {
+        allergens: ["milk"],
+        chronicSensitivities: [],
+        healthPreferences: [],
+      },
+    },
+    expectedWarningCodes: ["PROFILE_CROSS_CONTACT_PRECAUTION", "NOVA_GROUP_4"],
+  },
+
+  // ── Senaryo 36 ───────────────────────────────────────────────────────────────
+  {
+    id: "scenario-36",
+    title: "Gluten hassasiyeti + NOVA 4 + içerikte buğday — eşleşme varken çapraz bulaşma notu tekrar edilmez",
+    description:
+      "Profildeki alerjen zaten eşleştiyse kırmızı uyarı yeterlidir; genel not gösterilmez.",
+    input: {
+      name: "kraker",
+      ingredients: "Buğday unu, bitkisel yağ, tuz",
+      allergenInfo: null,
+      allergens: ["en:gluten"],
+      additives: [],
+      novaGroup: 4,
+      userProfile: {
+        allergens: ["gluten_wheat"],
+        chronicSensitivities: [],
+        healthPreferences: [],
+      },
+    },
+    expectedWarningCodes: ["PROFILE_GLUTEN_ALLERGEN_MATCH", "NOVA_GROUP_4"],
+  },
+
+  // ── Senaryo 37 ───────────────────────────────────────────────────────────────
+  {
+    id: "scenario-37",
+    title: "Alerjen profili yok + NOVA 4 — çapraz bulaşma notu çıkmaz",
+    description:
+      "Not yalnız profilinde alerjen tanımlı kullanıcıya gösterilir.",
+    input: {
+      name: "mısır cipsi",
+      ingredients: "Mısır, bitkisel yağ, tuz",
+      allergenInfo: null,
+      allergens: ["en:gluten"],
+      additives: [],
+      novaGroup: 4,
+      userProfile: {
+        allergens: [],
+        chronicSensitivities: [],
+        healthPreferences: [],
+      },
+    },
+    expectedWarningCodes: ["NOVA_GROUP_4"],
+  },
+
+  // ── Senaryo 38 ───────────────────────────────────────────────────────────────
+  {
+    id: "scenario-38",
+    title: "Süt + fıstık alerjisi + NOVA 4 + içerikte süt — süt eşleşmesi fıstık için çapraz bulaşma notunu bastırmaz",
+    description:
+      "Alerjen incelemesi 2026-12-22: profildeki alerjenlerden en az biri eşleşmediyse genel çapraz bulaşma notu yine gösterilir.",
+    input: {
+      name: "sütlü bar",
+      ingredients: "Şeker, süt tozu, kakao yağı",
+      allergenInfo: null,
+      allergens: ["en:milk"],
+      additives: [],
+      novaGroup: 4,
+      userProfile: {
+        allergens: ["milk", "peanut"],
+        chronicSensitivities: [],
+        healthPreferences: [],
+      },
+    },
+    expectedWarningCodes: ["PROFILE_MILK_ALLERGEN_MATCH", "PROFILE_CROSS_CONTACT_PRECAUTION", "NOVA_GROUP_4", "SWEET_SNACK_ALLERGEN_PRECAUTION"],
+  },
+
 ];

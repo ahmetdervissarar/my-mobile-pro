@@ -119,6 +119,7 @@ const PRIORITY_ORDER: string[] = [
   "PROFILE_SHELLFISH_ALLERGEN_MATCH",
   "PROFILE_EGG_ALLERGEN_MATCH",
   "PROFILE_EGG_PRECAUTION",
+  "PROFILE_CROSS_CONTACT_PRECAUTION",
   "PROFILE_BLOOD_SUGAR_PRECAUTION",
   "PROFILE_SODIUM_PRECAUTION",
   "PROFILE_SATURATED_FAT_SENSITIVITY",
@@ -777,6 +778,43 @@ export function evaluateProductRisks(product: ProductRiskInput): ProductRiskResu
         title: "Yumurta hassasiyeti için dikkat",
         message:
           "Profilinizde yumurta hassasiyeti tanımlı. Bu ürün grubunda yardımcı bileşenler, katkılar veya çapraz bulaşma ihtimali olabileceğinden ambalaj bilgileri dikkatle kontrol edilmelidir.",
+        level: "medium",
+      });
+    }
+
+    // ── Profil Kural A12: Alerjen profili + ultra işlenmiş ürün (NOVA 4) ─────
+    // Proje sahibi kararı (2026-12-22): çok işlenmiş ürünlerde üretim hattında
+    // çapraz bulaşma olabileceği GENEL bir ihtiyat notu olarak söylenir.
+    // Belirli bir alerjen iddiası DEĞİLDİR ve alerjen kararına girmez: alerjen
+    // kutusunu, "içerir"/"içerebilir" listelerini ve eşleşmeleri değiştirmez
+    // (CLAUDE.md ilke 3: alerjen kararında tahmin yok). NOVA yalnız yapılandırılmış
+    // veriden (OFF) gelir; ürün adından çıkarılan NOVA ProductFacts'a girmez.
+    // Profildeki alerjenlerin HEPSİ zaten eşleştiyse gösterilmez (kırmızı uyarılar
+    // onu söylüyor); eşleşmeyen en az biri varsa gösterilir (alerjen incelemesi
+    // 2026-12-22: süt eşleşmesi fıstık için notu bastırmamalı).
+    const MATCH_CODE_BY_PROFILE_ALLERGEN: Record<string, string> = {
+      peanut: "PROFILE_PEANUT_ALLERGEN_MATCH",
+      soy: "PROFILE_SOY_ALLERGEN_MATCH",
+      gluten_wheat: "PROFILE_GLUTEN_ALLERGEN_MATCH",
+      milk: "PROFILE_MILK_ALLERGEN_MATCH",
+      lactose: "PROFILE_LACTOSE_ALLERGEN_MATCH",
+      tree_nuts: "PROFILE_TREE_NUTS_ALLERGEN_MATCH",
+      sesame: "PROFILE_SESAME_ALLERGEN_MATCH",
+      fish: "PROFILE_FISH_ALLERGEN_MATCH",
+      shellfish: "PROFILE_SHELLFISH_ALLERGEN_MATCH",
+      egg: "PROFILE_EGG_ALLERGEN_MATCH",
+    };
+    const hasUnmatchedProfileAllergen = profile.allergens.some(
+      (key) => !warnings.some((w) => w.code === MATCH_CODE_BY_PROFILE_ALLERGEN[key]),
+    );
+    if (hasAllergenProfile && product.novaGroup === 4 && hasUnmatchedProfileAllergen) {
+      warnings.push({
+        code: "PROFILE_CROSS_CONTACT_PRECAUTION",
+        title: "Çapraz bulaşma ihtimali (genel not)",
+        message:
+          "Çok işlenmiş ürünler genellikle başka alerjenlerin de işlendiği hatlarda üretilir. " +
+          "Profilinizdeki alerjenler için ambalajdaki \"içerebilir\" (iz) beyanını kontrol edin; " +
+          "emin değilseniz uzmana danışın.",
         level: "medium",
       });
     }
