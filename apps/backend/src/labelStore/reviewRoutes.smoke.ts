@@ -117,6 +117,19 @@ const escaping = makeCandidate(
   const catalogFlags = labelReviewFlags({ ...frontOnly, photoSource: 'manufacturer_catalog' });
   assert.equal(catalogFlags[0].code, 'manufacturer_catalog_source');
   assert.match(catalogFlags[0].message, /bağımsız değildir/);
+  // Beyanı ve birimi olmayan katalog kaydı (Yörsan düzeni): "belirtilmemiş" ve "birim miktardan alındı" söylenir.
+  const bare = { ...frontOnly, photoSource: 'manufacturer_catalog' as const,
+    extractRead: read({ ...emptyFields, productName: 'Süt' }, 'Katalog tablosunda birim yazmıyor; birim ürün miktarından alındı (1 L → 100 ml).') };
+  const bareMessage = labelReviewFlags(bare)[0].message;
+  assert.match(bareMessage, /alerjen ve "içerebilir" bilgisi yoktur/);
+  assert.match(bareMessage, /ürün miktarından alındı/);
+  // Beyanı ve birimi yazılı katalog kaydı (Sinangil düzeni): "bilgi yoktur" ya da "birim çıkarıldı" denmez.
+  const declared = { ...frontOnly, photoSource: 'manufacturer_catalog' as const,
+    extractRead: read({ ...emptyFields, productName: 'Un', allergenStatementText: 'Gluten içerir.' }),
+    verifyRead: read({ ...emptyFields, productName: 'Un', allergenStatementText: 'Gluten içerir.' }) };
+  const declaredMessage = labelReviewFlags(declared)[0].message;
+  assert.match(declaredMessage, /Alerjen Bildirimi/);
+  assert.doesNotMatch(declaredMessage, /bilgisi yoktur|miktarından alındı/);
   assert.equal(getCandidate(cracker.id)!.status, 'agreed', 'uyarı hesabı adayı değiştirmemeli');
 }
 

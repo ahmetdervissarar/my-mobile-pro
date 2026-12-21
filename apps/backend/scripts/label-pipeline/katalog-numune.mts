@@ -51,6 +51,8 @@ interface Product {
   productName: string | null;
   quantityText: string | null;
   basis: '100g' | '100ml' | null;
+  /** Yok ise (eski urunler.json, Yörsan) birim ürün miktarından alınmış sayılır. */
+  basisFromQuantity?: boolean;
   energyKcal: number | null;
   fat: number | null;
   saturatedFat: number | null;
@@ -137,6 +139,7 @@ mkdirSync(targetDir, { recursive: true });
 const unitText = (basis: Product['basis']) => (basis === '100ml' ? '100 ml' : basis === '100g' ? '100 g' : 'belirlenemedi');
 const liquids = samples.filter((s) => s.product.basis === '100ml').length;
 const solids = samples.filter((s) => s.product.basis === '100g').length;
+const derivedBasis = samples.some((s) => s.product.basisFromQuantity !== false);
 const lines = [
   `# Market numune listesi — ${data.katalog}`,
   '',
@@ -149,9 +152,16 @@ const lines = [
   '1. barkod, 2. içindekiler listesi, 3. besin değerleri tablosu ("100 g" / "100 ml" yazısı görünsün).',
   '',
   '## Birim kontrolü',
-  'Katalogdaki besin tablolarında birim yazmıyor; birim ürün miktarından alındı (litre/ml → 100 ml,',
-  'gram/kg → 100 g). Her numunede ambalajdaki tablonun birimi aşağıdaki "Beklenen birim" sütunuyla aynı',
-  `olmalı. Listede ${liquids} sıvı (100 ml) ve ${solids} katı (100 g) ürün var; iki birim de bu numunelerle sınanır.`,
+  ...(derivedBasis
+    ? [
+        'Katalogdaki besin tablolarında birim yazmıyor; birim ürün miktarından alındı (litre/ml → 100 ml,',
+        'gram/kg → 100 g). Her numunede ambalajdaki tablonun birimi aşağıdaki "Beklenen birim" sütunuyla aynı',
+        `olmalı. Listede ${liquids} sıvı (100 ml) ve ${solids} katı (100 g) ürün var.`,
+      ]
+    : [
+        'Bu katalogda besin tablosunun birimi yazılı ("100 g için"). Yine de ambalajdaki tablonun birimi',
+        '"Beklenen birim" sütunuyla aynı olmalı.',
+      ]),
   '',
   '| # | Barkod | Ürün (katalogdaki ad) | Katalog sayfası | Beklenen birim | Not |',
   '|---|---|---|---|---|---|',

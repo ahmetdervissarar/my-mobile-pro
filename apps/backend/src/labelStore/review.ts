@@ -74,13 +74,21 @@ export function labelReviewFlags(candidate: LabelCandidate): LabelReviewFlag[] {
   const slots = new Set(candidate.photos.map((photo) => photo.slot));
 
   if (candidate.photoSource === 'manufacturer_catalog') {
+    const statement = all.some((read) => hasText(read.fields.allergenStatementText) || hasText(read.fields.traceStatementText));
+    const basisFromQuantity = all.some((read) => /birim ürün miktarından alındı/.test(read.notes ?? ''));
     flags.push({
       code: 'manufacturer_catalog_source',
-      message:
+      message: [
         'Bu kayıt üreticinin ürün kataloğundan alındı; ambalaj fotoğrafı değildir. İki okuma da katalog PDF metnidir, ' +
-        'birbirinden bağımsız değildir. Değerleri sayfa görüntüsüyle karşılaştırın. Katalogda alerjen ve "içerebilir" ' +
-        'bilgisi yoktur; uygulamada "belirtilmemiş" görünür. Besin tablosunun birimi katalogda yazmaz; ürün ' +
-        'miktarından alındı (L/ml → 100 ml, g/kg → 100 g). Değerlerin bu birime uyduğunu kontrol edin.',
+          'birbirinden bağımsız değildir. Değerleri sayfa görüntüsüyle karşılaştırın.',
+        statement
+          ? 'Alerjen ve "içerebilir" beyanı katalogdaki "Alerjen Bildirimi" satırından alındı; sayfayla karşılaştırın.'
+          : 'Katalogda bu ürün için alerjen ve "içerebilir" bilgisi yoktur; uygulamada "belirtilmemiş" görünür.',
+        basisFromQuantity
+          ? 'Besin tablosunun birimi katalogda yazmaz; ürün miktarından alındı (L/ml → 100 ml, g/kg → 100 g). ' +
+            'Değerlerin bu birime uyduğunu kontrol edin.'
+          : 'Besin tablosunun birimi katalogda yazılı.',
+      ].join(' '),
     });
   }
 
