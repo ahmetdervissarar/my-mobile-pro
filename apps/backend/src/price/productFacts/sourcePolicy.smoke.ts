@@ -19,7 +19,7 @@ import {
 } from './sourcePolicy.js';
 import type { ProductFactsConfidence, ProductFactsSource } from './types.js';
 
-const ALL_SOURCES: ProductFactsSource[] = ['off', 'rafskoru_verified', 'label_unverified', 'beta_inference'];
+const ALL_SOURCES: ProductFactsSource[] = ['off', 'rafskoru_verified', 'label_unverified', 'beta_inference', 'manufacturer_catalog'];
 const ALL_CONFIDENCES: ProductFactsConfidence[] = ['low', 'medium', 'high'];
 
 // ── Tablo, sözleşmedeki her kaynağı ve yalnız onları kapsar ──────────────
@@ -48,6 +48,16 @@ for (const source of ['label_unverified', 'beta_inference'] as const) {
   assert.equal(policy.mayProduceAllergenWarning, true);
   assert.equal(policy.suitabilityDecisionSupport, 'never', 'OFF hiçbir zaman uygunluk kararını desteklememeli');
   assert.equal(policy.isHumanVerified, false);
+}
+
+// ── Üretici kataloğu: ambalajla doğrulanmamış; uyarı susturulmaz, güven en fazla orta ──
+{
+  const policy = getProductFactsSourcePolicy('manufacturer_catalog');
+  assert.equal(policy.mayProduceAllergenWarning, true, 'katalog içindekilerinden doğan uyarı susturulmamalı');
+  assert.equal(policy.suitabilityDecisionSupport, 'never', 'katalog uygunluk kararını desteklememeli');
+  assert.equal(policy.isHumanVerified, false, 'katalog kaydı ambalajla doğrulanmış sayılmamalı');
+  assert.equal(clampConfidenceToSource('manufacturer_catalog', 'high'), 'medium', 'katalog güveni medium\'u geçmemeli');
+  assert.equal(clampConfidenceToSource('manufacturer_catalog', 'low'), 'low');
 }
 
 // ── İnsan onaylı kayıt: tek koşullu istisna ──────────────────────────────

@@ -59,6 +59,16 @@ export const PRODUCT_FACTS_SOURCE_POLICY: Record<ProductFactsSource, ProductFact
     suitabilityDecisionSupport: 'never',
     isHumanVerified: false,
   },
+  // Üretici kataloğu: üreticinin kendi beyanıdır ama raftaki ambalajla
+  // karşılaştırılmamıştır (katalog eski olabilir). Güven orta ile sınırlı;
+  // içindekilerden doğan uyarılar susturulmaz (daha az temkinli olunmaz);
+  // olumlu uygunluk kararına hiçbir koşulda girdi olmaz.
+  manufacturer_catalog: {
+    confidenceCeiling: 'medium',
+    mayProduceAllergenWarning: true,
+    suitabilityDecisionSupport: 'never',
+    isHumanVerified: false,
+  },
 };
 
 const CONFIDENCE_RANK: Record<ProductFactsConfidence, number> = { low: 0, medium: 1, high: 2 };

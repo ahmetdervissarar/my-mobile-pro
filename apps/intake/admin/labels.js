@@ -22,6 +22,13 @@
   const UNKNOWN_KIND = '__unknown__';
 
   const SLOT_LABELS = { front: 'Ön yüz', ingredients: 'İçindekiler fotoğrafı', nutrition: 'Besin tablosu fotoğrafı' };
+  const PHOTO_SOURCE_LABELS = {
+    off_photo: 'OFF fotoğrafı',
+    intake: 'Gönüllü / koordinatör fotoğrafı',
+    user_app: 'Uygulama kullanıcısı fotoğrafı',
+    manufacturer_catalog: 'Üretici kataloğu (ambalaj değil)',
+  };
+
   const STATUS_LABELS = {
     agreed: 'İki okuma uyuştu',
     disagreed: 'Okumalar ayrıştı',
@@ -201,7 +208,7 @@
       <h2>${escapeHtml(readValue(first, 'productName') || readValue(second, 'productName') || 'Adsız aday')} <span class="hint">· ${escapeHtml(candidate.barcode)}</span></h2>
       <p class="hint">
         Durum: <strong>${escapeHtml(STATUS_LABELS[candidate.status] || candidate.status)}</strong> ·
-        Fotoğraf kaynağı: ${escapeHtml(candidate.photoSource)} · Etiketin görüldüğü tarih: ${escapeHtml(formatDateTime(candidate.observedAt))}<br />
+        Kaynak: ${escapeHtml(PHOTO_SOURCE_LABELS[candidate.photoSource] || candidate.photoSource)} · Etiketin görüldüğü tarih: ${escapeHtml(formatDateTime(candidate.observedAt))}<br />
         OFF kataloğunda: ${detail.offCatalog ? `var (${escapeHtml(detail.offCatalog.name || 'adsız')})` : 'yok'} ·
         Güncel onaylı kayıt: ${detail.currentVerified ? `sürüm ${detail.currentVerified.version} (${escapeHtml(formatDateTime(detail.currentVerified.approvedAt))})` : 'yok'}
       </p>

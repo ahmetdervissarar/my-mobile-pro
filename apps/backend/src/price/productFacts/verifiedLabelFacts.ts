@@ -29,7 +29,13 @@ import {
 import { getConfidence } from './openFoodFactsAdapter.js';
 import type { ScoreScopeExclusion } from '../rafScore/scoreScope.js';
 import { clampConfidenceToSource } from './sourcePolicy.js';
-import type { ProductFacts, ProductFactsFieldKey, ProductFactsFieldSource, ProductFactsMissingField } from './types.js';
+import type {
+  ProductFacts,
+  ProductFactsFieldKey,
+  ProductFactsFieldSource,
+  ProductFactsMissingField,
+  ProductFactsSource,
+} from './types.js';
 
 export interface VerifiedLabelMergeConflict {
   field: ProductFactsFieldKey;
@@ -211,8 +217,18 @@ export function scoreScopeExclusionForVerified(verified: VerifiedLabelProduct): 
   return verified.productKindSource === 'approver' ? scoreScopeExclusionForKind(verified.productKind) : null;
 }
 
+/**
+ * Onaylı kaydın ürün verisinde hangi kaynakla görüneceği. Üretici kataloğundan
+ * gelen kayıt ambalajla doğrulanmadığı için 'rafskoru_verified' olarak
+ * GÖSTERİLMEZ.
+ */
+export function productFactsSourceForVerified(verified: Pick<VerifiedLabelProduct, 'photoSource'>): ProductFactsSource {
+  return verified.photoSource === 'manufacturer_catalog' ? 'manufacturer_catalog' : 'rafskoru_verified';
+}
+
 /** Barkod için yalnız onaylı etiket kaydı varken (OFF'ta hiç yokken) kullanılır. */
 export function productFactsFromVerifiedLabel(verified: VerifiedLabelProduct): VerifiedLabelFactsResult {
+  const source = productFactsSourceForVerified(verified);
   const productName = hasText(verified.fields.productName) ? verified.fields.productName : null;
   const ingredientsText = hasText(verified.fields.ingredientsText) ? verified.fields.ingredientsText : null;
   const nutriScore = deriveNutriScoreFromLabel(verified.fields, verifiedKind(verified));
@@ -236,14 +252,15 @@ export function productFactsFromVerifiedLabel(verified: VerifiedLabelProduct): V
     ingredientsText,
     // additives bilerek yok: boş dizi "katkısız" anlamına gelirdi (bkz. catalogAdapter.ts).
     allergenInfo: { dataStatus: 'unknown', declaredAllergens: [], traceAllergens: [], source: 'none' },
-    dataSource: 'rafskoru_verified',
+    dataSource: source,
     ...(scoreScopeExclusionForVerified(verified) ? { scoreScopeExclusion: scoreScopeExclusionForVerified(verified) } : {}),
     isComplete: false,
     missingFields,
-    confidence: clampConfidenceToSource('rafskoru_verified', getConfidence(missingFields)),
+    confidence: clampConfidenceToSource(source, getConfidence(missingFields)),
     sourceUrl: null,
     observedAt: verified.observedAt,
-    verifiedAt: verified.approvedAt,
+    // verifiedAt "etiketle doğrulandı" anlamı taşır; katalog kaydında verilmez.
+    ...(source === 'rafskoru_verified' ? { verifiedAt: verified.approvedAt } : {}),
   };
 
   return { facts, nutriScore };
@@ -278,6 +295,9 @@ export function mergeVerifiedLabelIntoFacts(
 ): VerifiedLabelMergeResult {
   if (base.dataSource !== 'off') {
     throw new Error(`Onaylı etiket yalnız OFF tabanlı veriyle birleştirilir (taban: ${base.dataSource}).`);
+  }
+  if (verified.photoSource === 'manufacturer_catalog') {
+    throw new Error('Üretici kataloğu kaydı OFF verisiyle birleştirilmez (ambalajla doğrulanmadı).');
   }
   if (hasText(base.barcode) && base.barcode !== verified.barcode) {
     throw new Error('Farklı barkodlu kayıtlar birleştirilemez.');

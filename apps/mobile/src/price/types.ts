@@ -269,8 +269,14 @@ export interface EnrichedMarketOffer {
  * Ürün verisinin kaynak sınıfı (ADR-009 §4). Backend kopyası:
  * apps/backend/src/price/productFacts/types.ts — ikisi AYNI değişiklikte
  * güncellenir. Kullanıcıya görünen ad: productFactsSourceLabel.ts.
+ * 'manufacturer_catalog': üretici kataloğundan alınmış, ambalajla doğrulanmamış kayıt.
  */
-export type ProductFactsSource = 'off' | 'rafskoru_verified' | 'label_unverified' | 'beta_inference';
+export type ProductFactsSource =
+  | 'off'
+  | 'rafskoru_verified'
+  | 'label_unverified'
+  | 'beta_inference'
+  | 'manufacturer_catalog';
 
 export type ProductFactsNutriScoreGrade = 'A' | 'B' | 'C' | 'D' | 'E';
 

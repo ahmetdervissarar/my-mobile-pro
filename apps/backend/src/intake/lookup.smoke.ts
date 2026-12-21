@@ -294,6 +294,27 @@ rmSync(fixtureDir, { recursive: true, force: true });
   assert.equal(full.status, 'complete');
   assert.deepEqual(full.neededSlots, []);
 
+  // Üretici kataloğundan onaylı kayıt (ambalajla doğrulanmamış) hiçbir
+  // fotoğrafı gereksiz yapmaz; ad gösterim için kullanılır.
+  {
+    const CATALOG_GTIN = '8690504000198';
+    const pages = ['front', 'ingredients', 'nutrition'] as const;
+    const candidate = createCandidate({
+      barcode: CATALOG_GTIN,
+      photoSource: 'manufacturer_catalog',
+      photos: pages.map((slot) => ({ slot, ref: 'label-store/katalog/ornek/sayfa-05.jpg', attribution: 'Örnek katalog, s. 5' })),
+      observedAt: '2025-03-01T00:00:00.000Z',
+    });
+    const catalogRead: LabelRead = { reader: 'pdf_text', model: null, readAt: '2026-12-21T12:00:00.000Z', fields: fullFields, unreadableFields: [] };
+    recordExtraction(candidate.id, catalogRead);
+    recordVerification(candidate.id, catalogRead, []);
+    approveCandidate(candidate.id, { approvedBy: 'proje-sahibi', productKind: null });
+    const fromCatalog = evaluateBarcodeLookup(CATALOG_GTIN, 'MRS-01');
+    assert.equal(fromCatalog.status, 'missing_fields', 'katalog kaydı ürünü "tamam" yapmamalı');
+    assert.deepEqual(fromCatalog.neededSlots, ['front', 'ingredients', 'nutrition']);
+    assert.equal(fromCatalog.productName, 'Fıstık Ezmesi');
+  }
+
   // Yalnız ADAY kayıt fotoğrafı gereksiz yapmaz.
   approveWith(CANDIDATE_ONLY_GTIN, { ...emptyFields, productName: 'Aday', ingredientsText: 'Un' }, false);
   const candidateOnly = evaluateBarcodeLookup(CANDIDATE_ONLY_GTIN, 'MRS-01');

@@ -66,9 +66,10 @@ export class LabelCandidateNotFoundError extends Error {
   }
 }
 
-const PHOTO_SOURCES: readonly LabelPhotoSource[] = ['off_photo', 'intake', 'user_app'];
+const PHOTO_SOURCES: readonly LabelPhotoSource[] = ['off_photo', 'intake', 'user_app', 'manufacturer_catalog'];
 const PHOTO_SLOTS: readonly LabelPhotoSlot[] = ['front', 'ingredients', 'nutrition'];
-const READER_KINDS: readonly LabelReaderKind[] = ['desktop_session', 'api'];
+const PHOTO_SOURCE_SQL_LIST = PHOTO_SOURCES.map((source) => `'${source}'`).join(', ');
+const READER_KINDS: readonly LabelReaderKind[] = ['desktop_session', 'api', 'pdf_text'];
 const PRODUCT_KINDS: readonly LabelProductKind[] = [
   'general',
   'beverage',
@@ -291,7 +292,7 @@ export function initLabelStoreDb(path: string): void {
     CREATE TABLE IF NOT EXISTS label_candidates (
       id TEXT PRIMARY KEY,
       barcode TEXT NOT NULL,
-      photo_source TEXT NOT NULL CHECK (photo_source IN ('off_photo', 'intake', 'user_app')),
+      photo_source TEXT NOT NULL CHECK (photo_source IN (${PHOTO_SOURCE_SQL_LIST})),
       photos TEXT NOT NULL,
       observed_at TEXT NOT NULL,
       status TEXT NOT NULL CHECK (status IN ('awaiting_read', 'read', 'agreed', 'disagreed', 'approved', 'rejected')),
@@ -330,9 +331,63 @@ export function initLabelStoreDb(path: string): void {
   addColumnIfMissing(instance, 'label_candidates', 'declared_product_kind');
   addColumnIfMissing(instance, 'verified_label_products', 'product_kind');
   addColumnIfMissing(instance, 'verified_label_products', 'product_kind_source');
+  widenPhotoSourceCheckIfNeeded(instance);
 
   db = instance;
   verifiedRevision += 1;
+}
+
+/**
+ * Şema göçü (üretici kataloğu kaynağı, 2026-12-21): eski depolarda
+ * label_candidates.photo_source CHECK kısıtı yeni kaynağı tanımaz. SQLite
+ * CHECK kısıtını değiştiremediği için tablo resmî 12 adımlı yöntemle yeniden
+ * kurulur: yeni tablo → satırları aynen kopyala → eskiyi sil → yeni adı ver →
+ * dizinler. Hepsi tek işlemdedir; hata olursa hiçbir şey değişmez. Satırlar,
+ * kimlikler ve onaylı kayıtların candidate_id bağları korunur.
+ */
+function widenPhotoSourceCheckIfNeeded(instance: DatabaseSync): void {
+  const row = instance
+    .prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'label_candidates'`)
+    .get() as { sql: string } | undefined;
+  if (!row || PHOTO_SOURCES.every((source) => row.sql.includes(`'${source}'`))) return;
+
+  const columns = (instance.prepare('PRAGMA table_info(label_candidates)').all() as { name: string }[]).map(
+    (column) => column.name,
+  );
+  const columnList = columns.join(', ');
+  instance.exec('PRAGMA foreign_keys = OFF');
+  try {
+    inTransaction(instance, () => {
+      instance.exec(`
+        CREATE TABLE label_candidates_new (
+          id TEXT PRIMARY KEY,
+          barcode TEXT NOT NULL,
+          photo_source TEXT NOT NULL CHECK (photo_source IN (${PHOTO_SOURCE_SQL_LIST})),
+          photos TEXT NOT NULL,
+          observed_at TEXT NOT NULL,
+          status TEXT NOT NULL CHECK (status IN ('awaiting_read', 'read', 'agreed', 'disagreed', 'approved', 'rejected')),
+          extract_read TEXT,
+          verify_read TEXT,
+          differing_fields TEXT,
+          decided_by TEXT,
+          decided_at TEXT,
+          rejection_reason TEXT,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          declared_product_kind TEXT
+        );
+        INSERT INTO label_candidates_new (${columnList}) SELECT ${columnList} FROM label_candidates;
+        DROP TABLE label_candidates;
+        ALTER TABLE label_candidates_new RENAME TO label_candidates;
+        CREATE INDEX IF NOT EXISTS idx_label_candidates_barcode ON label_candidates(barcode);
+        CREATE INDEX IF NOT EXISTS idx_label_candidates_status ON label_candidates(status);
+      `);
+      const broken = instance.prepare('PRAGMA foreign_key_check').all();
+      if (broken.length > 0) throw new Error('Şema göçü: onaylı kayıtların aday bağı bozuldu; geri alındı.');
+    });
+  } finally {
+    instance.exec('PRAGMA foreign_keys = ON');
+  }
 }
 
 function addColumnIfMissing(instance: DatabaseSync, table: string, column: string): void {

@@ -405,4 +405,54 @@ function approvedWithKind(declared: CreateCandidateInput['declaredProductKind'],
   rmSync(dir, { recursive: true, force: true });
 }
 
+// ── Şema göçü: eski CHECK kısıtı (üretici kataloğu kaynağı yok) genişletilir ──
+{
+  const dir = mkdtempSync(join(tmpdir(), 'rafskoru-label-store-'));
+  const dbPath = join(dir, 'eski-check.db');
+  __resetLabelStoreDbForTesting(dbPath);
+  // Eski kısıtlı tabloyu taklit et: tabloyu eski CHECK ile yeniden kur.
+  const intakeCandidate = createCandidate({ ...baseCandidate });
+  recordExtraction(intakeCandidate.id, read(milkFields));
+  recordVerification(intakeCandidate.id, read(milkFields), []);
+  approveCandidate(intakeCandidate.id, { approvedBy: 'proje-sahibi' });
+  __resetLabelStoreDbForTesting(':memory:');
+
+  const raw = new DatabaseSync(dbPath);
+  raw.exec(`
+    PRAGMA foreign_keys = OFF;
+    CREATE TABLE eski AS SELECT * FROM label_candidates;
+    DROP TABLE label_candidates;
+    CREATE TABLE label_candidates (
+      id TEXT PRIMARY KEY, barcode TEXT NOT NULL,
+      photo_source TEXT NOT NULL CHECK (photo_source IN ('off_photo', 'intake', 'user_app')),
+      photos TEXT NOT NULL, observed_at TEXT NOT NULL, status TEXT NOT NULL, extract_read TEXT, verify_read TEXT,
+      differing_fields TEXT, decided_by TEXT, decided_at TEXT, rejection_reason TEXT,
+      created_at TEXT NOT NULL, updated_at TEXT NOT NULL, declared_product_kind TEXT
+    );
+    INSERT INTO label_candidates SELECT * FROM eski;
+    DROP TABLE eski;
+  `);
+  assert.throws(() =>
+    raw.prepare(`INSERT INTO label_candidates (id, barcode, photo_source, photos, observed_at, status, created_at, updated_at)
+                 VALUES ('x', '1', 'manufacturer_catalog', '[]', 't', 'read', 't', 't')`).run(),
+  );
+  raw.close();
+
+  __resetLabelStoreDbForTesting(dbPath);
+  assert.equal(getCandidate(intakeCandidate.id)!.status, 'approved', 'göç mevcut adayı korumalı');
+  assert.equal(getCurrentVerified(BARCODE)!.candidateId, intakeCandidate.id, 'onaylı kaydın aday bağı korunmalı');
+
+  const catalog = createCandidate({ ...baseCandidate, photoSource: 'manufacturer_catalog' });
+  assert.equal(catalog.photoSource, 'manufacturer_catalog', 'göçten sonra katalog kaynağı yazılabilmeli');
+  recordExtraction(catalog.id, { ...read(milkFields), reader: 'pdf_text' });
+  assert.equal(getCandidate(catalog.id)!.extractRead!.reader, 'pdf_text');
+
+  // İkinci açılışta göç yeniden çalışmamalı ve veri aynı kalmalı.
+  __resetLabelStoreDbForTesting(dbPath);
+  assert.equal(getCandidate(catalog.id)!.photoSource, 'manufacturer_catalog');
+
+  __resetLabelStoreDbForTesting(':memory:');
+  rmSync(dir, { recursive: true, force: true });
+}
+
 console.log('LABEL_STORE_DB_SMOKE_OK');

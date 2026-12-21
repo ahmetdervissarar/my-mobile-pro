@@ -20,7 +20,8 @@ export type LabelReviewFlagCode =
   | 'statements_without_ingredients'
   | 'manufacturer_free_from_claim'
   | 'ingredients_may_be_incomplete'
-  | 'reader_notes';
+  | 'reader_notes'
+  | 'manufacturer_catalog_source';
 
 export interface LabelReviewFlag {
   code: LabelReviewFlagCode;
@@ -71,6 +72,17 @@ export function labelReviewFlags(candidate: LabelCandidate): LabelReviewFlag[] {
   const flags: LabelReviewFlag[] = [];
   const all = reads(candidate);
   const slots = new Set(candidate.photos.map((photo) => photo.slot));
+
+  if (candidate.photoSource === 'manufacturer_catalog') {
+    flags.push({
+      code: 'manufacturer_catalog_source',
+      message:
+        'Bu kayıt üreticinin ürün kataloğundan alındı; ambalaj fotoğrafı değildir. İki okuma da katalog PDF metnidir, ' +
+        'birbirinden bağımsız değildir. Değerleri sayfa görüntüsüyle karşılaştırın. Katalogda alerjen ve "içerebilir" ' +
+        'bilgisi yoktur; uygulamada "belirtilmemiş" görünür. Besin tablosunun birimi katalogda yazmaz; ürün ' +
+        'miktarından alındı (L/ml → 100 ml, g/kg → 100 g). Değerlerin bu birime uyduğunu kontrol edin.',
+    });
+  }
 
   if (candidate.status === 'disagreed' && (candidate.differingFields?.length ?? 0) > 0) {
     flags.push({

@@ -113,6 +113,10 @@ const escaping = makeCandidate(
   );
   assert.deepEqual(labelReviewFlags(tracesOnly).map((flag) => flag.code), ['statements_without_ingredients']);
   assert.deepEqual(labelReviewFlags(frontOnly).map((flag) => flag.code), ['reads_differ']);
+  // Üretici kataloğu kaydı: onaylayana kaynağın ambalaj olmadığı ve iki okumanın bağımsız olmadığı söylenir.
+  const catalogFlags = labelReviewFlags({ ...frontOnly, photoSource: 'manufacturer_catalog' });
+  assert.equal(catalogFlags[0].code, 'manufacturer_catalog_source');
+  assert.match(catalogFlags[0].message, /bağımsız değildir/);
   assert.equal(getCandidate(cracker.id)!.status, 'agreed', 'uyarı hesabı adayı değiştirmemeli');
 }
 

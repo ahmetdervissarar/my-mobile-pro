@@ -277,6 +277,44 @@ try {
     'içindekiler ve not içermeyen onaylı kayıt tek başına ürün verisi sayılmamalı',
   );
 
+  // Üretici kataloğu kaydı: OFF'ta olmayan üründe kendi kaynağıyla görünür
+  // ('rafskoru_verified' DEĞİL, "doğrulandı" zamanı yok, güven en fazla orta);
+  // OFF verisi olan üründe OFF verisine hiç dokunmaz.
+  {
+    const CATALOG_ONLY = ean13('869999000123');
+    const catalogFields: LabelFields = {
+      ...emptyFields,
+      productName: 'Katalog Ayranı',
+      ingredientsText: 'Pastörize inek sütü, su, tuz, yoğurt mayası.',
+      nutritionPer100: { basis: '100ml', energyKcal: 37, fat: 2.3, saturatedFat: 1.4, carbohydrates: 2, sugars: 2, fiber: null, protein: 2, salt: 0.75 },
+    };
+    const catalogRead: LabelRead = { ...read(catalogFields), reader: 'pdf_text' };
+    const candidate = createCandidate({
+      barcode: CATALOG_ONLY,
+      photoSource: 'manufacturer_catalog',
+      photos: (['front', 'ingredients', 'nutrition'] as const).map((slot) => ({
+        slot,
+        ref: 'label-store/katalog/ornek/sayfa-21.jpg',
+        attribution: 'Örnek katalog, s. 21',
+      })),
+      observedAt: '2025-03-01T00:00:00.000Z',
+    });
+    recordExtraction(candidate.id, catalogRead);
+    recordVerification(candidate.id, catalogRead, []);
+    approveCandidate(candidate.id, { approvedBy: 'proje-sahibi', productKind: 'beverage' });
+
+    const only = applyVerifiedLabel(CATALOG_ONLY, null)!;
+    assert.equal(only.dataSource, 'manufacturer_catalog', 'katalog kaydı etiket kaydı gibi gösterilmemeli');
+    assert.equal(only.verifiedAt, undefined, 'katalog kaydında "doğrulandı" zamanı olmamalı');
+    assert.notEqual(only.confidence, 'high', 'katalog kaydının güveni orta ile sınırlı olmalı');
+    assert.equal(only.allergenInfo?.dataStatus, 'unknown', 'katalogda alerjen beyanı yok: bilinmiyor kalmalı');
+    assert.equal(only.ingredientsText, catalogFields.ingredientsText);
+
+    const base = offFacts(CATALOG_ONLY, { ingredientsText: 'OFF metni' });
+    const withOff = applyVerifiedLabel(CATALOG_ONLY, base);
+    assert.deepEqual(withOff, base, 'katalog kaydı OFF verisine dokunmamalı');
+  }
+
   console.log('VERIFIED_LABEL_RESOLVER_SMOKE_OK');
 } finally {
   globalThis.fetch = originalFetch;

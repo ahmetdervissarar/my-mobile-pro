@@ -11,11 +11,23 @@
  * hiçbir katman null bir alanı varsayılan bir değerle doldurmaz.
  */
 
-/** Fotoğrafın nereden geldiği (ADR-009 §8 — izinli kaynaklar). */
-export type LabelPhotoSource = 'off_photo' | 'intake' | 'user_app';
+/**
+ * Kanıtın nereden geldiği (ADR-009 §8 — izinli kaynaklar).
+ *
+ * 'manufacturer_catalog': üreticinin yayımladığı ürün kataloğu (ör. PDF).
+ * Ambalaj fotoğrafı DEĞİLDİR; "kanıt" kataloğun sayfa görüntüsüdür. Raftaki
+ * ambalajla doğrulanmamış sayılır: ürün verisine 'manufacturer_catalog'
+ * kaynağıyla girer (asla 'rafskoru_verified' olarak gösterilmez), OFF verisiyle
+ * birleştirilmez ve gönüllü toplama listesinde hiçbir fotoğrafı gereksiz yapmaz.
+ */
+export type LabelPhotoSource = 'off_photo' | 'intake' | 'user_app' | 'manufacturer_catalog';
 
-/** Okumayı hangi çalıştırma biçiminin yaptığı (ADR-009 §9). */
-export type LabelReaderKind = 'desktop_session' | 'api';
+/**
+ * Okumayı hangi çalıştırma biçiminin yaptığı (ADR-009 §9).
+ * 'pdf_text': değerler katalog PDF'inin metin katmanından makineyle ayrıştırıldı
+ * (görsel okuma yok). Böyle iki okuma birbirinden bağımsız değildir.
+ */
+export type LabelReaderKind = 'desktop_session' | 'api' | 'pdf_text';
 
 export type LabelPhotoSlot = 'front' | 'ingredients' | 'nutrition';
 

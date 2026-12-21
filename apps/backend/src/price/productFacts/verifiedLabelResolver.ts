@@ -63,6 +63,9 @@ export function resolveWithVerifiedLabel(
     verified = getCurrentVerified(barcode);
   }
   if (!verified || verified.barcode !== barcode) return unchanged;
+  // Üretici kataloğu kaydı yalnız OFF'ta HİÇ olmayan ürünü tanıtır; OFF verisi
+  // varsa ona dokunmaz (ambalajla doğrulanmamış katalog, ambalaj verisini ezmez).
+  if (base && verified.photoSource === 'manufacturer_catalog') return unchanged;
 
   if (!base) {
     const only = productFactsFromVerifiedLabel(verified);

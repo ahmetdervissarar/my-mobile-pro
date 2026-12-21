@@ -9,8 +9,15 @@ import type { CatalogAllergenData } from '../../catalog/catalog.js';
  *   rafskoru_verified İnsan onaylı etiket kaydı (labelStore, güncel sürüm)
  *   label_unverified  Etiket fotoğrafından okunmuş, henüz onaylanmamış aday
  *   beta_inference    Ad/kategori tahmini (yalnız "tahmin" etiketiyle)
+ *   manufacturer_catalog Üreticinin yayımladığı katalogdan alınmış, insan
+ *                     onaylı kayıt; raftaki ambalajla doğrulanmamıştır
  */
-export type ProductFactsSource = 'off' | 'rafskoru_verified' | 'label_unverified' | 'beta_inference';
+export type ProductFactsSource =
+  | 'off'
+  | 'rafskoru_verified'
+  | 'label_unverified'
+  | 'beta_inference'
+  | 'manufacturer_catalog';
 
 export type ProductFactsNutriScoreGrade = 'A' | 'B' | 'C' | 'D' | 'E';
 

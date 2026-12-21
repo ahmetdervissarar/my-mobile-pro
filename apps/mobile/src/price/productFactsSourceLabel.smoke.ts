@@ -16,7 +16,7 @@ import {
 } from './productFactsSourceLabel';
 import type { ProductFactsSource } from './types';
 
-const ALL_SOURCES: ProductFactsSource[] = ['off', 'rafskoru_verified', 'label_unverified', 'beta_inference'];
+const ALL_SOURCES: ProductFactsSource[] = ['off', 'rafskoru_verified', 'label_unverified', 'beta_inference', 'manufacturer_catalog'];
 
 const labels = ALL_SOURCES.map((source) => getProductFactsSourceLabel(source));
 
@@ -34,6 +34,10 @@ assert.ok(!unverified.includes('Open Food Facts'), 'doğrulanmamış kayıt OFF 
 const verified = getProductFactsSourceLabel('rafskoru_verified');
 assert.ok(verified.includes('insan onaylı'));
 assert.ok(!verified.includes('Beta'), 'onaylı kayıt "Beta çıkarım" görünmemeli');
+
+const catalog = getProductFactsSourceLabel('manufacturer_catalog');
+assert.ok(catalog.includes('doğrulanmadı'), 'katalog kaydı ambalajla doğrulanmadığını söylemeli');
+assert.ok(!catalog.includes('onaylı'), 'katalog kaydı "onaylı" görünmemeli');
 
 // Olumlu güvenlik iddiası yok (değişmez P5).
 for (const label of [...labels, UNKNOWN_PRODUCT_FACTS_SOURCE_LABEL]) {
