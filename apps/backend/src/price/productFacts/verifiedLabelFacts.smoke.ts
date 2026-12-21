@@ -164,8 +164,10 @@ function offFacts(overrides: Partial<ProductFacts> = {}): ProductFacts {
   assert.equal(facts.verifiedAt, '2026-11-14T12:00:00.000Z');
   assert.equal(facts.fieldSources, undefined, 'tek kaynaklı veride fieldSources olmamalı');
 
-  // Etikette alerjen ifadesi OLSA BİLE yapılandırılmış alerjen verisi üretilmez.
+  // "Süt ürünüdür." fiilsiz cümledir (içerir/içerebilir yok): beyan tanınmaz, alerjen
+  // durumu "bilinmiyor" kalır; metin yine de alerjen kontrolüne gider.
   assert.deepEqual(facts.allergenInfo, { dataStatus: 'unknown', declaredAllergens: [], traceAllergens: [], source: 'none' });
+  assert.equal(facts.allergenStatementText, 'Süt ürünüdür. Eser miktarda fındık içerebilir.');
   assert.equal(facts.allergens, undefined);
   assert.equal(facts.traceAllergens, undefined);
   assert.equal(facts.catalogAllergenData, undefined);
@@ -592,6 +594,71 @@ for (const dataSource of ['beta_inference', 'label_unverified', 'rafskoru_verifi
       `${kind}: birleştirmede de beyan yetmemeli`,
     );
   }
+}
+
+// ── Onaylı etiketteki alerjen beyanı (2026-12-21) ────────────────────────
+{
+  const unknown = { dataStatus: 'unknown', declaredAllergens: [], traceAllergens: [], source: 'none' };
+  const factsFor = (allergenStatementText: string | null, traceStatementText: string | null) =>
+    productFactsFromVerifiedLabel(verified({ productName: 'Un', ingredientsText: 'Buğday unu', allergenStatementText, traceStatementText })).facts;
+
+  // Tamamı tanınan beyan: içerir + içerebilir ayrı listelerde.
+  const galeta = factsFor('Gluten içerir.', 'İz miktarda susam içerebilir.');
+  assert.deepEqual(galeta.allergenInfo, { dataStatus: 'present', declaredAllergens: ['en:gluten'], traceAllergens: ['en:sesame-seeds'], source: 'label_statement' });
+  assert.ok(!galeta.missingFields!.includes('allergens'));
+  assert.equal(galeta.allergenStatementText, 'Gluten içerir. İz miktarda susam içerebilir.');
+
+  // Büyük harf ve "ve" ile birden çok öğe.
+  assert.deepEqual(factsFor('Gluten ve susam İÇERİR.', null).allergenInfo?.declaredAllergens, ['en:gluten', 'en:sesame-seeds']);
+  assert.deepEqual(factsFor('Süt tozu içerir.', null).allergenInfo?.declaredAllergens, ['en:milk']);
+
+  // Yalnız iz beyanı: "içerir" alanının yokluğu mu okunmaması mı bilinmez → "bilinmiyor" kalır,
+  // metin alerjen kontrolüne gider (alerjen incelemesi O2).
+  const starch = factsFor(null, 'iz miktarda gluten içerebilir.');
+  assert.deepEqual(starch.allergenInfo, unknown);
+  assert.equal(starch.allergenStatementText, 'iz miktarda gluten içerebilir.');
+  assert.ok(starch.missingFields!.includes('allergens'));
+
+  // Hem beyan hem iz alanında aynı alerjen: yalnız "içerir" listesinde kalır.
+  assert.deepEqual(factsFor('Süt içerir.', 'Süt içerebilir.').allergenInfo?.traceAllergens, []);
+
+  // "Laktoz" sözlükte yok (süt anahtarları laktozu kapsamaz): tanınmaz.
+  assert.deepEqual(factsFor('Laktoz içerir.', null).allergenInfo, unknown);
+
+  // Tanınmayan durumlar: allergenInfo "bilinmiyor" kalır, metin kontrolde kalır, eksik alan işaretlenir.
+  for (const [declared, trace] of [
+    ['Gluten içerir, iz miktarda susam içerebilir.', null], // aynı cümlede iki fiil
+    ['Gluten ve lupin tohumu içerir.', null], // sözlükte olmayan öğe: kısmi liste üretilmez
+    ['Bu ürün gluten içermez.', null], // üretici iddiası, beyan değil
+    ['Gluten.', null], // fiil yok
+    [null, 'Gluten içerir.'], // iz alanında "içerir": tutarsız
+    ['Gluten içerir. Aynı tesiste fındık işlenmektedir.', null], // ikinci cümle tanınmıyor
+  ] as const) {
+    const facts = factsFor(declared, trace);
+    assert.deepEqual(facts.allergenInfo, unknown, `tanınmamalı: ${declared ?? ''} ${trace ?? ''}`);
+    assert.ok(facts.missingFields!.includes('allergens'));
+    assert.ok(facts.allergenStatementText, 'metin yine de alerjen kontrolüne gitmeli');
+  }
+
+  // Beyan yok: "bilinmiyor", metin alanı hiç yok (asla "alerjen yok" değil).
+  const none = factsFor(null, '  ');
+  assert.deepEqual(none.allergenInfo, unknown);
+  assert.equal(none.allergenStatementText, undefined);
+
+  // Üretici kataloğu: beyan aynı kuralla okunur; kaynak etiketi katalog olarak kalır.
+  const catalog = productFactsFromVerifiedLabel({
+    ...verified({ productName: 'Un', allergenStatementText: 'Gluten İçerir.' }),
+    photoSource: 'manufacturer_catalog',
+  }).facts;
+  assert.equal(catalog.dataSource, 'manufacturer_catalog');
+  assert.equal(catalog.allergenInfo?.source, 'label_statement');
+
+  // OFF ile birleştirme: tabandaki alerjen bilgisi AYNEN kalır; beyan metni yalnız ek eşleşme için eklenir.
+  const base = offFacts();
+  const merged = mergeVerifiedLabelIntoFacts(base, verified({ allergenStatementText: 'Gluten içerir.' })).facts;
+  assert.deepEqual(merged.allergenInfo, base.allergenInfo);
+  assert.deepEqual(merged.allergens, base.allergens);
+  assert.equal(merged.allergenStatementText, 'Gluten içerir.');
 }
 
 console.log('VERIFIED_LABEL_FACTS_SMOKE_OK');

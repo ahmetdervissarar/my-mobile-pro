@@ -204,6 +204,7 @@ const PEANUT_KEYWORDS = [
   "groundnut",
   "yer fıstığı",
   "yer fistigi",
+  "yerfıstığı",
   "fıstık ezmesi",
   "fistik ezmesi",
   "fıstık",
@@ -242,6 +243,24 @@ const GLUTEN_KEYWORDS = [
   "malt",
   "spelt",
   "kamut",
+  // Yulaf AB/TGK gluten içeren tahıllar listesindedir (2026-12-21). İngilizce "oat"
+  // tek başına aranmaz: "goat" (keçi) içinde geçer; yalnız tam biçimler.
+  "yulaf",
+  // "oats" tek başına aranmaz: "goats" (keçi) içinde geçer.
+  "rolled oats",
+  "whole oats",
+  "oat flakes",
+  "oatmeal",
+  "oat flour",
+  "oat bran",
+  "oat fiber",
+  "oat fibre",
+  "khorasan",
+  "siyez",
+  "triticale",
+  "bulgur",
+  "irmik",
+  "semolina",
 ];
 
 /**
@@ -297,6 +316,9 @@ const TREE_NUTS_KEYWORDS = [
   "pistachio",
   "pecan",
   "macadamia",
+  // Etiketlerdeki toplu adlar (2026-12-22): "sert kabuklu meyve(ler)", "kabuklu yemiş(ler)".
+  "sert kabuklu",
+  "kabuklu yemiş",
 ];
 
 /** Susam / sesame arama terimleri. */
@@ -344,6 +366,8 @@ const EGG_KEYWORDS = [
 /** Kabuklu deniz ürünleri alerjisi arama terimleri. */
 const SHELLFISH_KEYWORDS = [
   "kabuklu deniz ürünü",
+  // Çoğul biçim ("ürünleri") tekil anahtarı alt dizge olarak içermez (2026-12-22).
+  "kabuklu deniz ürün",
   "shellfish",
   "karides",
   "shrimp",

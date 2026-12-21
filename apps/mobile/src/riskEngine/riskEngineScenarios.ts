@@ -1052,4 +1052,51 @@ export const riskEngineScenarios: RiskEngineScenario[] = [
     ],
   },
 
+  // ── Senaryo 33 ───────────────────────────────────────────────────────────────
+  {
+    id: "scenario-33",
+    title: "Gluten hassasiyeti + yulaf unu — yulaf gluten kaynağı sayılmalı",
+    description:
+      "2026-12-21 alerjen incelemesi: GLUTEN_KEYWORDS yulafı içermiyordu; içindekiler " +
+      "'%100 Yulaf unu' olan üründe gluten eşleşmesi kaçıyordu. Yulaf AB/TGK gluten " +
+      "içeren tahıllar listesindedir.",
+    input: {
+      name: "yulaf unu",
+      ingredients: "%100 Yulaf unu",
+      allergenInfo: null,
+      allergens: [],
+      additives: [],
+      novaGroup: null,
+      userProfile: {
+        allergens: ["gluten_wheat"],
+        chronicSensitivities: [],
+        healthPreferences: [],
+      },
+    },
+    expectedWarningCodes: ["PROFILE_GLUTEN_ALLERGEN_MATCH", "MISSING_ALLERGEN_INFO"],
+  },
+
+  // ── Senaryo 34 ───────────────────────────────────────────────────────────────
+  {
+    id: "scenario-34",
+    title: "Gluten hassasiyeti + keçi sütü (goat milk) — 'oat' kelime içinde geçse de gluten eşleşmesi olmamalı",
+    description:
+      "Yulaf için İngilizce 'oat' tek başına aranmaz; 'goat' (keçi) içinde geçtiği için " +
+      "gluten içermeyen keçi ürünlerinde yanlış gluten uyarısı üretirdi.",
+    input: {
+      name: "goat cheese",
+      ingredients: "Pasteurised goat milk, salt, rennet",
+      allergenInfo: null,
+      allergens: [],
+      additives: [],
+      novaGroup: null,
+      userProfile: {
+        allergens: ["gluten_wheat"],
+        chronicSensitivities: [],
+        healthPreferences: [],
+      },
+    },
+    expectedWarningCodes: ["MISSING_ALLERGEN_INFO"],
+  },
+
 ];

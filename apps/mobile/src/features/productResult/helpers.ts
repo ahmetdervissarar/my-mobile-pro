@@ -405,3 +405,30 @@ export const riskLevelLabel: Record<RiskLevel, string> = {
   high: 'Yüksek risk',
   unknown: 'Bilinmiyor',
 };
+
+/**
+ * Risk motoruna giden metinler (2026-12-21). Yeni bir alerjen kararı ÜRETMEZ:
+ * yalnız backend'in verdiği beyan metnini doğru girdiye koyar.
+ *  - Beyanın tamamı tanındıysa (allergenInfo.source 'label_statement') beyan,
+ *    risk motorunun alerjen bilgisi girdisine gider: eşleşmeler aranır ve
+ *    "alerjen bilgisi eksik" uyarısı kalkar (ekrandaki kutu da beyanı gösterir).
+ *  - Tanınmadıysa beyan yalnız içindekiler metnine eklenir: eşleşmeler yine
+ *    aranır ama "alerjen bilgisi eksik" uyarısı KALIR (daha az temkinli olamaz).
+ *  - İçindekiler yoksa tanınmayan beyan EKLENMEZ: eklenseydi "içindekiler eksik"
+ *    uyarısı kalkardı (alerjen incelemesi O1, 2026-12-22). Davranış o zaman
+ *    beyan hiç yokmuş gibidir.
+ */
+export function riskInputTextsFromFacts(facts: Pick<
+  ProductFacts,
+  'allergenCheckIngredientsText' | 'ingredientsText' | 'allergenStatementText' | 'allergenInfo'
+>): { ingredients: string | null; allergenInfo: string | null } {
+  const ingredients = facts.allergenCheckIngredientsText ?? facts.ingredientsText ?? null;
+  const statement = typeof facts.allergenStatementText === 'string' && facts.allergenStatementText.trim()
+    ? facts.allergenStatementText.trim()
+    : null;
+  if (!statement) return { ingredients, allergenInfo: null };
+  if (facts.allergenInfo?.dataStatus === 'present' && facts.allergenInfo.source === 'label_statement') {
+    return { ingredients, allergenInfo: statement };
+  }
+  return { ingredients: ingredients ? `${ingredients}\n${statement}` : null, allergenInfo: null };
+}

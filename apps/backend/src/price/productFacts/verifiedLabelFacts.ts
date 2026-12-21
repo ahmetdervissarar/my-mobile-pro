@@ -8,10 +8,12 @@
  * Taşınan alanlar: productName, ingredientsText ve — koşulları sağlanırsa —
  * etiketteki besin tablosundan hesaplanan Nutri-Score (İş 1.3c).
  *
- * ALERJEN ALANLARINA DOKUNULMAZ. Onaylı kayıttan alerjen beyanı üretmek
- * alerjen kapısına dokunan ayrı, incelemeli bir iştir. Tek başına onaylı
- * kayıt allergenInfo.dataStatus='unknown' taşır; birleştirmede tabandaki
- * alerjen alanları aynen korunur.
+ * Alerjen (2026-12-21, proje sahibi onayı): onaylı kayıttaki alerjen ve
+ * "içerebilir" beyanı labelAllergenStatement.ts ile okunur. Tek başına onaylı
+ * kayıtta beyanın TAMAMI tanınırsa allergenInfo 'present' / 'label_statement'
+ * olur; tanınmazsa ya da beyan yoksa 'unknown' kalır. Beyan metni her durumda
+ * allergenStatementText ile alerjen kontrolüne gider. Birleştirmede tabandaki
+ * alerjen alanları aynen korunur; beyan metni yalnız ek eşleşme için eklenir.
  *
  * Nutri-Score yalnız şu koşulların HEPSİ sağlanınca hesaplanır; aksi hâlde
  * not üretilmez ve neden (skipReason) döndürülür — tahmin yoktur:
@@ -26,6 +28,7 @@ import {
   type NutriScoreCategory,
   type NutriScoreGrade,
 } from '../../nutriScore/nutriScore2023.js';
+import { allergenInfoFromLabelStatement } from './labelAllergenStatement.js';
 import { getConfidence } from './openFoodFactsAdapter.js';
 import type { ScoreScopeExclusion } from '../rafScore/scoreScope.js';
 import { clampConfidenceToSource } from './sourcePolicy.js';
@@ -234,11 +237,13 @@ export function productFactsFromVerifiedLabel(verified: VerifiedLabelProduct): V
   const nutriScore = deriveNutriScoreFromLabel(verified.fields, verifiedKind(verified));
   const grade = nutriScore.status === 'derived' ? nutriScore.derivation.grade : null;
 
+  const statement = allergenInfoFromLabelStatement(verified.fields.allergenStatementText, verified.fields.traceStatementText);
+
   const missingFields: ProductFactsMissingField[] = [];
   if (!productName) missingFields.push('productName');
   missingFields.push('imageUrl');
   if (!ingredientsText) missingFields.push('ingredientsText');
-  missingFields.push('allergens');
+  if (!statement?.allergenInfo) missingFields.push('allergens');
   if (!grade) missingFields.push('nutrition', 'nutriScoreGrade');
   missingFields.push('novaGroup', 'trafficLight');
 
@@ -251,7 +256,8 @@ export function productFactsFromVerifiedLabel(verified: VerifiedLabelProduct): V
     trafficLight: null,
     ingredientsText,
     // additives bilerek yok: boş dizi "katkısız" anlamına gelirdi (bkz. catalogAdapter.ts).
-    allergenInfo: { dataStatus: 'unknown', declaredAllergens: [], traceAllergens: [], source: 'none' },
+    allergenInfo: statement?.allergenInfo ?? { dataStatus: 'unknown', declaredAllergens: [], traceAllergens: [], source: 'none' },
+    ...(statement ? { allergenStatementText: statement.statementText } : {}),
     dataSource: source,
     ...(scoreScopeExclusionForVerified(verified) ? { scoreScopeExclusion: scoreScopeExclusionForVerified(verified) } : {}),
     isComplete: false,
@@ -425,11 +431,14 @@ export function mergeVerifiedLabelIntoFacts(
           }
         : base.catalogAllergenData;
 
+  const verifiedStatement = allergenInfoFromLabelStatement(verified.fields.allergenStatementText, verified.fields.traceStatementText);
   const facts: ProductFacts = {
     ...base,
     productName,
     ingredientsText,
     ...(allergenCheckIngredientsText ? { allergenCheckIngredientsText } : {}),
+    // Beyan metni yalnız ek eşleşme içindir; tabandaki alerjen listeleri ve dataStatus değişmez.
+    ...(verifiedStatement ? { allergenStatementText: verifiedStatement.statementText } : {}),
     nutriScoreGrade,
     ...(catalogAllergenData ? { catalogAllergenData } : {}),
     missingFields: base.missingFields?.filter((field) => !filled.has(field)),

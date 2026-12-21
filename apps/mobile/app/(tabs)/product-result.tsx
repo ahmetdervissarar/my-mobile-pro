@@ -39,6 +39,7 @@ import {
   formatProductFactsMissingFields,
   getAllergenBannerData,
   getAllergenBannerDataFromCatalog,
+  riskInputTextsFromFacts,
   getInitialResult,
   getProductFactsConfidenceLabel,
   getTransitionSafeProductGroupKey,
@@ -150,11 +151,14 @@ export default function ProductResultScreen() {
     // (bkz. P0 bulgusu: isComplete=false + kısmi veri → önceden risk motoru
     // hiç çalışmıyordu).
     if (backendProductFacts) {
+      // OFF ile onaylı etiketin içindekiler metni farklıysa alerjen kontrolü
+      // ikisine birden bakar (ADR-009 §12); onaylı etiketteki alerjen beyanı da
+      // kontrole girer. Ekran yine ingredientsText'i gösterir.
+      const riskTexts = riskInputTextsFromFacts(backendProductFacts);
       return evaluateProductRisks({
         name: backendProductFacts.productName ?? priceResolution?.result.productName ?? result.name ?? null,
-        // OFF ile onaylı etiketin içindekiler metni farklıysa alerjen kontrolü
-        // ikisine birden bakar (ADR-009 §12); ekran yine ingredientsText'i gösterir.
-        ingredients: backendProductFacts.allergenCheckIngredientsText ?? backendProductFacts.ingredientsText ?? null,
+        ingredients: riskTexts.ingredients,
+        allergenInfo: riskTexts.allergenInfo,
         allergens: backendProductFacts.allergens ?? [],
         additives: backendProductFacts.additives ?? [],
         novaGroup: backendProductFacts.novaGroup ?? null,

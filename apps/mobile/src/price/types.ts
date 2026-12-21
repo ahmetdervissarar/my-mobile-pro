@@ -298,7 +298,8 @@ export type ProductFactsConfidence = 'low' | 'medium' | 'high';
 
 export type ProductFactsAllergenDataStatus = 'present' | 'unknown';
 
-export type ProductFactsAllergenInfoSource = 'off_structured' | 'none';
+/** label_statement: insan onaylı etiket / üretici kataloğu kaydındaki alerjen beyanı (backend labelAllergenStatement.ts). */
+export type ProductFactsAllergenInfoSource = 'off_structured' | 'label_statement' | 'none';
 
 export interface ProductFactsAllergenInfo {
   dataStatus: ProductFactsAllergenDataStatus;
@@ -344,6 +345,12 @@ export interface ProductFacts {
    * ingredientsText'i gösterir). Doluysa risk motoruna bu verilir.
    */
   allergenCheckIngredientsText?: string | null;
+  /**
+   * Onaylı etiketteki alerjen ve "içerebilir" beyanı, olduğu gibi (backend
+   * ile aynı sözleşme). Ekranda gösterilmez; riskInputTextsFromFacts ile
+   * alerjen kontrolüne girer.
+   */
+  allergenStatementText?: string | null;
   additives?: string[];
   allergens?: string[];
   traceAllergens?: string[];

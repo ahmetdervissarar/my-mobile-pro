@@ -39,7 +39,8 @@ export type ProductFactsConfidence = 'low' | 'medium' | 'high';
 
 export type ProductFactsAllergenDataStatus = 'present' | 'unknown';
 
-export type ProductFactsAllergenInfoSource = 'off_structured' | 'none';
+/** label_statement: insan onaylı etiket / üretici kataloğu kaydındaki alerjen beyanı (labelAllergenStatement.ts). */
+export type ProductFactsAllergenInfoSource = 'off_structured' | 'label_statement' | 'none';
 
 export interface ProductFactsAllergenInfo {
   dataStatus: ProductFactsAllergenDataStatus;
@@ -89,6 +90,13 @@ export interface ProductFacts {
    * kontrolü ingredientsText'i kullanır.
    */
   allergenCheckIngredientsText?: string | null;
+  /**
+   * Onaylı etiket kaydındaki alerjen ve "içerebilir" beyanı, olduğu gibi
+   * (2026-12-21). Ekranda gösterilmez; alerjen kontrolüne girer. allergenInfo
+   * kaynağı 'label_statement' ise beyanın tamamı tanınmıştır; değilse bu metin
+   * yalnız ek eşleşme için taranır (daha az temkinli sonuç üretemez).
+   */
+  allergenStatementText?: string | null;
   additives?: string[];
   allergens?: string[];
   traceAllergens?: string[];
