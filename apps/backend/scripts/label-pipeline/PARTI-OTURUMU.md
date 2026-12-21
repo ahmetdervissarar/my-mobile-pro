@@ -36,6 +36,12 @@ Komutlar `apps/backend` klasöründen çalışır. `<B>` = açık parti klasör�
   değerleri) ayrışan, içindekileri iki okumada da olmayan veya notu başka ürün bildiren ürünleri
   araç kendisi de ekler. Bu ürünlerin aktarım dosyası `imports-bekletilen/`e taşınır, fotoğrafları
   `<B>/emin-olunamayan/` klasörüne (`LISTE.md` ile) kopyalanır.
+  **Anlamı aynı fark şüphe değildir (proje sahibi kararı, 2026-12-21):** büyük/küçük harf,
+  noktalama, küçük yazım farkı ("artırıcı / arttırıcı", "Stabilizör / Stabilizatör") ve içindekilerden
+  sonra bir okumanın fazladan aldığı açıklama cümlesi ürünü bekletmez; araç bunları "Anlamı aynı
+  fark" diye ayrı listeler (kural: `anlam-farki.mts`). Bu ürünler depoya iki okumayla girer, doğru
+  yazımı onayda insan seçer. Alerjen/eser cümlesinin bir okumada olmaması, yeni alerjen getiren fark
+  ve besin değeri farkı yine bekletir. Bu ürünleri `--ekle` ile elle bekletme.
 - Sonra `npm run -s label:import -- <B>/imports/*.json` (yalnız kalan, emin olunan ürünler).
 
 ## 4. Teyit listesi

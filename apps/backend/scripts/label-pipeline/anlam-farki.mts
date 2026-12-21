@@ -1,0 +1,90 @@
+// RafSkoru — İki okuma arasındaki metin farkı "anlamı aynı" mı? (proje sahibi kararı, 2026-12-21)
+//
+// "Tek kelimelik farklardan çok etkilenme; anlamı aynıysa depoya al." Bu modül yalnız
+// emin-olunamayan.mts'nin "bekletilsin mi" kararında kullanılır. Aday yine iki okumayla depoya
+// girer (durum: disagreed) ve doğru yazımı onay ekranında insan seçer; burada değer seçilmez.
+//
+// Anlamı aynı sayılanlar (deterministik):
+//   - Büyük/küçük harf, noktalama, virgül, kesme işareti, boşluk farkı.
+//   - İçindekilerde en fazla 3 kelimede küçük yazım farkı (en fazla 2 harf), şu şartlarla:
+//     kelimede rakam yok; iki kelime aynı alerjen köklerini taşıyor (fındık/fıstık gibi farklı
+//     alerjenler asla eşlenmez); "içerir/içermez/değil" gibi anlam çeviren kelimeler birebir aynı.
+//   - İçindekilerde bir okumanın listeden sonra fazladan cümle(ler) alması (ör. "Kuru maddede en az
+//     %45 süt yağı içerir."), yeter ki fazladan kısım yeni bir alerjen kökü ya da eser/iz/bulaşma
+//     ifadesi getirmesin.
+// Alerjen ve eser cümlelerinde yalnız harf/noktalama farkı kabul edilir. Bir okumada boş, diğerinde
+// dolu alan hiçbir zaman "anlamı aynı" değildir. Besin değerleri bu modülün konusu değildir.
+
+const ALLERGEN_STEMS = [
+  'süt', 'laktoz', 'krema', 'kaymak', 'peynir', 'yoğurt', 'tereyağ', 'whey', 'kazein', 'kefir', 'ayran',
+  'gluten', 'buğday', 'arpa', 'çavdar', 'yulaf', 'irmik', 'siyez', 'bulgur', 'kamut', 'spelt',
+  'yumurta', 'soya', 'fıstık', 'fındık', 'badem', 'ceviz', 'kaju', 'antep', 'pekan', 'makadamya',
+  'brezilya', 'susam', 'tahin', 'hardal', 'kereviz', 'balık', 'karides', 'yengeç', 'midye', 'kalamar',
+  'ahtapot', 'istakoz', 'kabuklu', 'lupin', 'bakla', 'sülfit', 'kükürt', 'bisülfit',
+];
+const MEANING_GUARDS = ['içer', 'değil', 'yok', 'hariç', 'olmayan', 'ermez', 'armaz'];
+const TRACE_WORDS = /içerebilir|eser|iz miktar|bulaş|bulunabilir|üretildiği|aynı tesis/;
+
+export const normalize = (s: string | null | undefined): string =>
+  (s ?? '')
+    .replace(/[’‘`´]/g, "'")
+    .toLocaleLowerCase('tr')
+    .replace(/[^\p{L}\p{N}%]+/gu, ' ')
+    .trim();
+
+const tokens = (s: string) => normalize(s).split(' ').filter(Boolean);
+const stems = (t: string) => ALLERGEN_STEMS.filter((k) => t.includes(k)).sort().join(',');
+const guarded = (t: string) => /\d/.test(t) || MEANING_GUARDS.some((g) => t.includes(g));
+
+function lev(a: string, b: string): number {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++)
+    for (let j = 1; j <= b.length; j++)
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length][b.length];
+}
+
+/** Kelime dizileri aynı mı (en fazla 3 güvenli yazım farkıyla)? Farklı kelime çiftlerini döndürür; uymuyorsa null. */
+function fuzzyTokens(a: string[], b: string[]): string[] | null {
+  if (a.length !== b.length) return null;
+  const diffs: string[] = [];
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] === b[i]) continue;
+    if (guarded(a[i]) || guarded(b[i])) return null;
+    if (stems(a[i]) !== stems(b[i])) return null;
+    if (lev(a[i], b[i]) > 2) return null;
+    diffs.push(`${a[i]}/${b[i]}`);
+  }
+  return diffs.length <= 3 ? diffs : null;
+}
+
+// Ondalık noktayı ("%72.60") cümle sonu saymadan cümlelere böler.
+const sentences = (s: string) => s.split(/(?<=\.)(?!\d)\s*/).filter((x) => x.trim());
+
+export type Verdict = { same: boolean; kind?: 'harf-noktalama' | 'yazim' | 'ek-cumle'; detail?: string };
+
+export function sameMeaning(field: string, x: string | null | undefined, y: string | null | undefined): Verdict {
+  if (!x || !y) return { same: false };
+  if (normalize(x) === normalize(y)) return { same: true, kind: 'harf-noktalama' };
+  if (field !== 'ingredientsText') return { same: false };
+
+  const fz = fuzzyTokens(tokens(x), tokens(y));
+  if (fz) return { same: true, kind: 'yazim', detail: fz.join(', ') };
+
+  // Bir okuma listeden sonra fazladan cümle almış mı?
+  const [shortT, longT] = tokens(x).length <= tokens(y).length ? [x, y] : [y, x];
+  const sent = sentences(longT);
+  for (let k = 1; k < sent.length; k++) {
+    const head = sent.slice(0, k).join(' ');
+    const tail = sent.slice(k).join(' ');
+    const ok = fuzzyTokens(tokens(head), tokens(shortT));
+    if (!ok) continue;
+    const headStems = new Set(tokens(head).flatMap((t) => ALLERGEN_STEMS.filter((s) => t.includes(s))));
+    const tailStems = tokens(tail).flatMap((t) => ALLERGEN_STEMS.filter((s) => t.includes(s)));
+    if (tailStems.every((s) => headStems.has(s)) && !TRACE_WORDS.test(normalize(tail))) {
+      return { same: true, kind: 'ek-cumle', detail: `bir okumada fazladan: "${tail.trim().slice(0, 60)}${tail.trim().length > 60 ? '…' : ''}"` };
+    }
+  }
+  return { same: false };
+}

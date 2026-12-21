@@ -52,6 +52,11 @@ Gönüllü partisindeki gibi, kuyruk adımı yoktur. Codex'e yeni konuşmada şu
 `PARTI-OTURUMU.md`'nin 1–4. adımları `<B>` ile aynen uygulanır. Fark:
 - Köken kontrolünde `imports/*.json` içinde `photoSource` = `intake` olmalı (sahada çekilmiş
   fotoğraf); "koordinatör telefonu" bilgisi `<B>/manifest.json` (`collectedBy`) ve `durum.json`'da kalır.
+- **Foto–barkod eşleşme denetimi** (okumalar toplandıktan sonra, 3. adımdan önce): ürünler art arda
+  çekildiği için bir ürünün içindekiler/tablo fotoğrafı komşu ürünün klasörüne düşmüş olabilir.
+  `FOTO-ESLESME.md`'ye göre `foto-eslesme.mjs hazirla` → her grup için bir denetçi →
+  `foto-eslesme.mjs topla`. Bastığı `--foto-supheli=` satırı 3. adımdaki emin-olunamayan.mts
+  komutuna eklenir. Bir ürünün sonucu eksikse 3. adıma geçilmez.
 - Teyit listesine "telefon partisi <tarih>-t<n>" başlığıyla yazılır.
 - Emin olunamayan ürünler (3. adım) koordinatörün fotoğraf klasörüne kopyalanır:
   `--hedef="<fotoğraf klasörü>/emin-olunamayanlar/<tarih>-t<n>"`. Koordinatör onlara ayrıca bakar.
