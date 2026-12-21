@@ -17,8 +17,9 @@
  * 'manufacturer_catalog': üreticinin yayımladığı ürün kataloğu (ör. PDF).
  * Ambalaj fotoğrafı DEĞİLDİR; "kanıt" kataloğun sayfa görüntüsüdür. Raftaki
  * ambalajla doğrulanmamış sayılır: ürün verisine 'manufacturer_catalog'
- * kaynağıyla girer (asla 'rafskoru_verified' olarak gösterilmez), OFF verisiyle
- * birleştirilmez ve gönüllü toplama listesinde hiçbir fotoğrafı gereksiz yapmaz.
+ * kaynağıyla girer (asla 'rafskoru_verified' olarak gösterilmez) ve OFF
+ * verisiyle birleştirilmez. Gönüllüden yeniden istenmez; ambalaj doğrulaması
+ * ~%10'luk numuneyle yapılır (scripts/label-pipeline/katalog-numune.mts).
  */
 export type LabelPhotoSource = 'off_photo' | 'intake' | 'user_app' | 'manufacturer_catalog';
 

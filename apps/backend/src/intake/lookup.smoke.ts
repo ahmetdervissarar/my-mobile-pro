@@ -294,8 +294,8 @@ rmSync(fixtureDir, { recursive: true, force: true });
   assert.equal(full.status, 'complete');
   assert.deepEqual(full.neededSlots, []);
 
-  // Üretici kataloğundan onaylı kayıt (ambalajla doğrulanmamış) hiçbir
-  // fotoğrafı gereksiz yapmaz; ad gösterim için kullanılır.
+  // Üretici kataloğundan onaylı kayıt bilgiyi karşılar: gönüllüden fotoğraf
+  // istenmez (numune doğrulaması ayrıdır); ad gösterilir.
   {
     const CATALOG_GTIN = '8690504000198';
     const pages = ['front', 'ingredients', 'nutrition'] as const;
@@ -310,8 +310,8 @@ rmSync(fixtureDir, { recursive: true, force: true });
     recordVerification(candidate.id, catalogRead, []);
     approveCandidate(candidate.id, { approvedBy: 'proje-sahibi', productKind: null });
     const fromCatalog = evaluateBarcodeLookup(CATALOG_GTIN, 'MRS-01');
-    assert.equal(fromCatalog.status, 'missing_fields', 'katalog kaydı ürünü "tamam" yapmamalı');
-    assert.deepEqual(fromCatalog.neededSlots, ['front', 'ingredients', 'nutrition']);
+    assert.equal(fromCatalog.status, 'complete', 'onaylı katalog kaydı fotoğraf istetmemeli');
+    assert.deepEqual(fromCatalog.neededSlots, []);
     assert.equal(fromCatalog.productName, 'Fıstık Ezmesi');
   }
 
