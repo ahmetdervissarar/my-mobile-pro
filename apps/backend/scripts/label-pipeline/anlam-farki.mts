@@ -12,7 +12,9 @@
 //   - İçindekilerde bir okumanın listeden sonra fazladan cümle(ler) alması (ör. "Kuru maddede en az
 //     %45 süt yağı içerir."), yeter ki fazladan kısım yeni bir alerjen kökü ya da eser/iz/bulaşma
 //     ifadesi getirmesin.
-// Alerjen ve eser cümlelerinde yalnız harf/noktalama farkı kabul edilir. Bir okumada boş, diğerinde
+// Alerjen ve eser cümlelerinde yalnız harf/noktalama farkı ve cümlenin başındaki "Alerjen Uyarısı:" /
+// "Alerjen Bilgisi:" başlığı farkı kabul edilir (proje sahibi kararı, 2026-12-22: iki başlık aynı şeyi
+// söyler). Başlıktan sonraki cümle birebir aynı olmalıdır. Bir okumada boş, diğerinde
 // dolu alan hiçbir zaman "anlamı aynı" değildir. Besin değerleri bu modülün konusu değildir.
 
 const ALLERGEN_STEMS = [
@@ -62,12 +64,19 @@ function fuzzyTokens(a: string[], b: string[]): string[] | null {
 // Ondalık noktayı ("%72.60") cümle sonu saymadan cümlelere böler.
 const sentences = (s: string) => s.split(/(?<=\.)(?!\d)\s*/).filter((x) => x.trim());
 
-export type Verdict = { same: boolean; kind?: 'harf-noktalama' | 'yazim' | 'ek-cumle'; detail?: string };
+// Yalnız cümlenin en başındaki, iki noktayla biten başlık; başka hiçbir kelime atılmaz.
+const ALLERGEN_HEADING = /^\s*alerjen\s+(?:uyarısı|bilgisi)\s*:\s*/u;
+const withoutHeading = (s: string) => normalize(s.toLocaleLowerCase('tr').replace(ALLERGEN_HEADING, ''));
+
+export type Verdict = { same: boolean; kind?: 'harf-noktalama' | 'baslik' | 'yazim' | 'ek-cumle'; detail?: string };
 
 export function sameMeaning(field: string, x: string | null | undefined, y: string | null | undefined): Verdict {
   if (!x || !y) return { same: false };
   if (normalize(x) === normalize(y)) return { same: true, kind: 'harf-noktalama' };
-  if (field !== 'ingredientsText') return { same: false };
+  if (field !== 'ingredientsText') {
+    const rest = withoutHeading(x);
+    return rest && rest === withoutHeading(y) ? { same: true, kind: 'baslik' } : { same: false };
+  }
 
   const fz = fuzzyTokens(tokens(x), tokens(y));
   if (fz) return { same: true, kind: 'yazim', detail: fz.join(', ') };

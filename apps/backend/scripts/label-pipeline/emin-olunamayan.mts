@@ -14,7 +14,8 @@
 //      (foto-eslesme.mjs topla bu satırı basar; içindekiler/tablo fotoğrafı başka ürüne ait olabilir).
 // Ad, marka veya net miktardaki yazım farkları tek başına şüphe sayılmaz (onayda görülür).
 // Metin alanlarında ANLAMI AYNI farklar da şüphe sayılmaz (proje sahibi kararı, 2026-12-21):
-// harf/noktalama farkı, içindekilerde küçük yazım farkı, listeden sonra eklenmiş açıklama cümlesi.
+// harf/noktalama farkı, alerjen/eser cümlesinin "Alerjen Uyarısı:/Bilgisi:" başlığı (2026-12-22),
+// içindekilerde küçük yazım farkı, listeden sonra eklenmiş açıklama cümlesi.
 // Kural ve sınırları: anlam-farki.mts. Bunlar depoya girer; doğru yazımı onayda insan seçer.
 //
 // Kullanım (apps/backend içinden), label:import'tan ÖNCE:
