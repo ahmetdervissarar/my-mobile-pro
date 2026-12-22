@@ -653,6 +653,36 @@ for (const dataSource of ['beta_inference', 'label_unverified', 'rafskoru_verifi
   assert.equal(catalog.dataSource, 'manufacturer_catalog');
   assert.equal(catalog.allergenInfo?.source, 'label_statement');
 
+  // Market sitesi kartı: kendi kaynağıyla görünür; OFF ile birleştirilmez.
+  const listing = productFactsFromVerifiedLabel({
+    ...verified({ productName: 'Kraker', allergenStatementText: 'Gluten, süt ürünü içerir.', traceStatementText: 'Eser miktarda Susam ve Yumurta içerebilir' }),
+    photoSource: 'retailer_listing',
+  }).facts;
+  assert.equal(listing.dataSource, 'retailer_listing');
+  assert.deepEqual(listing.allergenInfo?.declaredAllergens, ['en:gluten', 'en:milk']);
+  assert.deepEqual(listing.allergenInfo?.traceAllergens, ['en:sesame-seeds', 'en:eggs']);
+  assert.throws(() => mergeVerifiedLabelIntoFacts(offFacts(), { ...verified({}), photoSource: 'retailer_listing' }), /birleştirilmez/);
+
+  // Paketteki beyan biçimleri (2026-12-22): boşluksuz cümle, "ürünü", parantez, "&", "diğer".
+  const forms: [string | null, string | null, string[], string[]][] = [
+    ['Gluten, süt ürünü içerir.', 'Eser miktarda Susam ve Yumurta içerebilir', ['en:gluten', 'en:milk'], ['en:sesame-seeds', 'en:eggs']],
+    ['Yumurta, Buğday(Gluten), Süt, Soya içerir.', 'Eser Miktarda Sert Kabuklu Meyveler içerebilir.', ['en:eggs', 'en:gluten', 'en:milk', 'en:soybeans'], ['en:nuts']],
+    ['Antep fıstığı, süt ürünü, fındık içerir.', 'Diğer sert kabuklu meyveler ve yer fıstığı içerebilir.', ['en:nuts', 'en:milk'], ['en:peanuts']],
+    ['Buğday, Buğday gluteni, Arpa, Peynir, Süt, Sülfit içerir.', 'Eser miktarda Yumurta, Susam, Soya, içerebilir.', ['en:gluten', 'en:milk', 'en:sulphur-dioxide-and-sulphites'], ['en:eggs', 'en:sesame-seeds', 'en:soybeans']],
+    ['Gluten içerir.Arpa ürünü içerir.', 'Eser miktarda Süt Ürünü ve Yumurta içerebilir.', ['en:gluten'], ['en:milk', 'en:eggs']],
+  ];
+  for (const [declared, trace, d, t] of forms) {
+    const parsed = productFactsFromVerifiedLabel(verified({ allergenStatementText: declared, traceStatementText: trace })).facts;
+    assert.deepEqual(parsed.allergenInfo?.declaredAllergens, d, `${declared}`);
+    assert.deepEqual(parsed.allergenInfo?.traceAllergens, t, `${trace}`);
+  }
+  // Bilinmeyen öğe ("un", "vb. çeşitleri") tanınmaz: kısmi liste üretilmez (fail-closed).
+  for (const declared of ['Un,Süt ,Yumurta ,Soya içerir.', 'Fındık, antep fıstığı, badem vb. çeşitleri içerir.']) {
+    const parsed = productFactsFromVerifiedLabel(verified({ allergenStatementText: declared })).facts;
+    assert.equal(parsed.allergenInfo?.dataStatus, 'unknown', declared);
+    assert.ok(parsed.allergenStatementText, 'metin yine de alerjen taramasına gitmeli');
+  }
+
   // OFF ile birleştirme: tabandaki alerjen bilgisi AYNEN kalır; beyan metni yalnız ek eşleşme için eklenir.
   const base = offFacts();
   const merged = mergeVerifiedLabelIntoFacts(base, verified({ allergenStatementText: 'Gluten içerir.' })).facts;

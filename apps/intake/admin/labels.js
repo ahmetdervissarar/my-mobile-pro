@@ -27,6 +27,7 @@
     intake: 'Gönüllü / koordinatör fotoğrafı',
     user_app: 'Uygulama kullanıcısı fotoğrafı',
     manufacturer_catalog: 'Üretici kataloğu (ambalaj değil)',
+    retailer_listing: 'Market sitesi ürün kartı (ambalaj değil)',
   };
 
   const STATUS_LABELS = {
@@ -224,7 +225,7 @@
       </div>`;
 
     view.querySelector('[data-back]').addEventListener('click', () => void loadList());
-    void loadPhotos(candidate.id, detail.photos);
+    void loadPhotos(candidate.id, detail.photos, candidate.photoSource);
     if (!decided) bindForm(detail);
   }
 
@@ -236,7 +237,8 @@
     </div>`;
   }
 
-  async function loadPhotos(id, photos) {
+  async function loadPhotos(id, photos, photoSource) {
+    const listing = photoSource === 'retailer_listing';
     const container = el('reviewPhotos');
     if (!container) return;
     if (!photos.length) {
@@ -252,7 +254,9 @@
       const figure = document.createElement('figure');
       const caption = document.createElement('figcaption');
       slotSeen[photo.slot] = (slotSeen[photo.slot] || 0) + 1;
-      const label = SLOT_LABELS[photo.slot] || photo.slot;
+      const label = listing && photo.slot !== 'front'
+        ? 'Kart metni görüntüsü (ambalaj değil)'
+        : SLOT_LABELS[photo.slot] || photo.slot;
       caption.textContent = slotTotals[photo.slot] > 1 ? `${label} ${slotSeen[photo.slot]}/${slotTotals[photo.slot]}` : label;
       figure.appendChild(caption);
       try {
@@ -375,7 +379,9 @@
       <p class="hint">Türü ürünün etiketine bakarak seçin. Alkollü içecekler puanlanmaz ama alerjen uyarıları yine gösterilir.</p>
 
       <div id="ingredientsCheckRow" class="check-row">
-        <label class="inline"><input type="checkbox" id="ingredientsChecked" /> İçindekiler listesini fotoğrafla <strong>kelime kelime</strong> karşılaştırdım.</label>
+        <label class="inline"><input type="checkbox" id="ingredientsChecked" /> ${candidate.photoSource === 'retailer_listing'
+          ? 'İçindekiler listesini kaynak bağlantısındaki kartla <strong>kelime kelime</strong> karşılaştırdım.'
+          : 'İçindekiler listesini fotoğrafla <strong>kelime kelime</strong> karşılaştırdım.'}</label>
       </div>
 
       <label for="approvedBy">Onaylayan</label>

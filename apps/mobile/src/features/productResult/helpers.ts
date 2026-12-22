@@ -450,23 +450,33 @@ export const riskLevelLabel: Record<RiskLevel, string> = {
  *  - Beyanın tamamı tanındıysa (allergenInfo.source 'label_statement') beyan,
  *    risk motorunun alerjen bilgisi girdisine gider: eşleşmeler aranır ve
  *    "alerjen bilgisi eksik" uyarısı kalkar (ekrandaki kutu da beyanı gösterir).
- *  - Tanınmadıysa beyan yalnız içindekiler metnine eklenir: eşleşmeler yine
- *    aranır ama "alerjen bilgisi eksik" uyarısı KALIR (daha az temkinli olamaz).
- *  - İçindekiler yoksa tanınmayan beyan EKLENMEZ: eklenseydi "içindekiler eksik"
- *    uyarısı kalkardı (alerjen incelemesi O1, 2026-12-22). Davranış o zaman
- *    beyan hiç yokmuş gibidir.
+ *  - Tanınmadıysa ya da yalnız iz bildiriyorsa beyan allergenScanText olarak
+ *    gider: içindekiler olsa da olmasa da eşleşme aranır, ama veri varlığı
+ *    sayılmaz — "içindekiler / alerjen bilgisi eksik" uyarıları KALIR
+ *    (2026-12-22: iz, eser, içerir, içerebilir — her alerjen uyarı üretmeli).
+ *  - Yapılandırılmış alerjen etiketleri (OFF dâhil; "içerir" VE "iz") Türkçe
+ *    adlarıyla da taranır: "en:nuts" gibi etiketleri motor sözcük listesi
+ *    tanımıyordu, OFF iz etiketleri de motora hiç gitmiyordu.
  */
 export function riskInputTextsFromFacts(facts: Pick<
   ProductFacts,
   'allergenCheckIngredientsText' | 'ingredientsText' | 'allergenStatementText' | 'allergenInfo'
->): { ingredients: string | null; allergenInfo: string | null } {
+> & Partial<Pick<ProductFacts, 'allergens'>>): { ingredients: string | null; allergenInfo: string | null; allergenScanText: string | null } {
   const ingredients = facts.allergenCheckIngredientsText ?? facts.ingredientsText ?? null;
   const statement = typeof facts.allergenStatementText === 'string' && facts.allergenStatementText.trim()
     ? facts.allergenStatementText.trim()
     : null;
-  if (!statement) return { ingredients, allergenInfo: null };
-  if (facts.allergenInfo?.dataStatus === 'present' && facts.allergenInfo.source === 'label_statement') {
-    return { ingredients, allergenInfo: statement };
+  const tags = [
+    ...(facts.allergens ?? []),
+    ...(facts.allergenInfo?.declaredAllergens ?? []),
+    ...(facts.allergenInfo?.traceAllergens ?? []),
+  ].filter((tag) => typeof tag === 'string' && tag.trim());
+  const tagNames = [...new Set(tags.map(allergenTagDisplayName))].join(', ');
+  const scan = (text: string | null) => [text, tagNames].filter(Boolean).join('\n') || null;
+  if (statement && facts.allergenInfo?.dataStatus === 'present' && facts.allergenInfo.source === 'label_statement') {
+    return { ingredients, allergenInfo: statement, allergenScanText: scan(null) };
   }
-  return { ingredients: ingredients ? `${ingredients}\n${statement}` : null, allergenInfo: null };
+  // Tanınmayan ya da yalnız iz bildiren beyan: yine de taranır (her alerjen uyarı
+  // üretir) ama veri varlığı sayılmaz; "bilgi eksik" uyarıları olduğu gibi kalır.
+  return { ingredients, allergenInfo: null, allergenScanText: scan(statement) };
 }

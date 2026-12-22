@@ -66,10 +66,10 @@ export class LabelCandidateNotFoundError extends Error {
   }
 }
 
-const PHOTO_SOURCES: readonly LabelPhotoSource[] = ['off_photo', 'intake', 'user_app', 'manufacturer_catalog'];
+const PHOTO_SOURCES: readonly LabelPhotoSource[] = ['off_photo', 'intake', 'user_app', 'manufacturer_catalog', 'retailer_listing'];
 const PHOTO_SLOTS: readonly LabelPhotoSlot[] = ['front', 'ingredients', 'nutrition'];
 const PHOTO_SOURCE_SQL_LIST = PHOTO_SOURCES.map((source) => `'${source}'`).join(', ');
-const READER_KINDS: readonly LabelReaderKind[] = ['desktop_session', 'api', 'pdf_text'];
+const READER_KINDS: readonly LabelReaderKind[] = ['desktop_session', 'api', 'pdf_text', 'listing_text'];
 const PRODUCT_KINDS: readonly LabelProductKind[] = [
   'general',
   'beverage',

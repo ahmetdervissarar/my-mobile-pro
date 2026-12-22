@@ -11,13 +11,16 @@ import type { CatalogAllergenData } from '../../catalog/catalog.js';
  *   beta_inference    Ad/kategori tahmini (yalnız "tahmin" etiketiyle)
  *   manufacturer_catalog Üreticinin yayımladığı katalogdan alınmış, insan
  *                     onaylı kayıt; raftaki ambalajla doğrulanmamıştır
+ *   retailer_listing  Market sitesindeki ürün kartından alınmış, insan onaylı
+ *                     kayıt; raftaki ambalajla doğrulanmamıştır
  */
 export type ProductFactsSource =
   | 'off'
   | 'rafskoru_verified'
   | 'label_unverified'
   | 'beta_inference'
-  | 'manufacturer_catalog';
+  | 'manufacturer_catalog'
+  | 'retailer_listing';
 
 export type ProductFactsNutriScoreGrade = 'A' | 'B' | 'C' | 'D' | 'E';
 

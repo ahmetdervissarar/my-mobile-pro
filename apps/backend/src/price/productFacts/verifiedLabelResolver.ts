@@ -19,6 +19,7 @@ import { createHash } from 'node:crypto';
 
 import { getCurrentVerified, isLabelStoreDbReady } from '../../labelStore/db.js';
 import type { VerifiedLabelProduct } from '../../labelStore/types.js';
+import { isPublishedListingSource } from '../../labelStore/types.js';
 import type { NutriScoreCategory } from '../../nutriScore/nutriScore2023.js';
 import type { ProductFacts } from './types.js';
 import {
@@ -65,7 +66,7 @@ export function resolveWithVerifiedLabel(
   if (!verified || verified.barcode !== barcode) return unchanged;
   // Üretici kataloğu kaydı yalnız OFF'ta HİÇ olmayan ürünü tanıtır; OFF verisi
   // varsa ona dokunmaz (ambalajla doğrulanmamış katalog, ambalaj verisini ezmez).
-  if (base && verified.photoSource === 'manufacturer_catalog') return unchanged;
+  if (base && isPublishedListingSource(verified.photoSource)) return unchanged;
 
   if (!base) {
     const only = productFactsFromVerifiedLabel(verified);

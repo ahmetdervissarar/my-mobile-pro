@@ -19,7 +19,7 @@ import {
 } from './sourcePolicy.js';
 import type { ProductFactsConfidence, ProductFactsSource } from './types.js';
 
-const ALL_SOURCES: ProductFactsSource[] = ['off', 'rafskoru_verified', 'label_unverified', 'beta_inference', 'manufacturer_catalog'];
+const ALL_SOURCES: ProductFactsSource[] = ['off', 'rafskoru_verified', 'label_unverified', 'beta_inference', 'manufacturer_catalog', 'retailer_listing'];
 const ALL_CONFIDENCES: ProductFactsConfidence[] = ['low', 'medium', 'high'];
 
 // ── Tablo, sözleşmedeki her kaynağı ve yalnız onları kapsar ──────────────
@@ -58,6 +58,12 @@ for (const source of ['label_unverified', 'beta_inference'] as const) {
   assert.equal(policy.isHumanVerified, false, 'katalog kaydı ambalajla doğrulanmış sayılmamalı');
   assert.equal(clampConfidenceToSource('manufacturer_catalog', 'high'), 'medium', 'katalog güveni medium\'u geçmemeli');
   assert.equal(clampConfidenceToSource('manufacturer_catalog', 'low'), 'low');
+}
+
+// ── Market sitesi ürün kartı: katalogla aynı sınırlar ──
+{
+  assert.deepEqual(getProductFactsSourcePolicy('retailer_listing'), getProductFactsSourcePolicy('manufacturer_catalog'));
+  assert.equal(clampConfidenceToSource('retailer_listing', 'high'), 'medium', 'market kartı güveni medium\'u geçmemeli');
 }
 
 // ── İnsan onaylı kayıt: tek koşullu istisna ──────────────────────────────

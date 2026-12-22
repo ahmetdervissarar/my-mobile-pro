@@ -23,6 +23,7 @@
  *   - içecekte içindekiler metni var (tatlandırıcı olup olmadığı oradan görülür)
  */
 import type { LabelFields, LabelProductKindSource, VerifiedLabelProduct } from '../../labelStore/types.js';
+import { isPublishedListingSource } from '../../labelStore/types.js';
 import {
   computeNutriScore2023,
   type NutriScoreCategory,
@@ -226,7 +227,8 @@ export function scoreScopeExclusionForVerified(verified: VerifiedLabelProduct): 
  * GÖSTERİLMEZ.
  */
 export function productFactsSourceForVerified(verified: Pick<VerifiedLabelProduct, 'photoSource'>): ProductFactsSource {
-  return verified.photoSource === 'manufacturer_catalog' ? 'manufacturer_catalog' : 'rafskoru_verified';
+  // Katalog ve market sitesi kaydı kendi kaynağıyla görünür; ambalaj kaydı sayılmaz.
+  return isPublishedListingSource(verified.photoSource) ? verified.photoSource : 'rafskoru_verified';
 }
 
 /** Barkod için yalnız onaylı etiket kaydı varken (OFF'ta hiç yokken) kullanılır. */
@@ -302,8 +304,8 @@ export function mergeVerifiedLabelIntoFacts(
   if (base.dataSource !== 'off') {
     throw new Error(`Onaylı etiket yalnız OFF tabanlı veriyle birleştirilir (taban: ${base.dataSource}).`);
   }
-  if (verified.photoSource === 'manufacturer_catalog') {
-    throw new Error('Üretici kataloğu kaydı OFF verisiyle birleştirilmez (ambalajla doğrulanmadı).');
+  if (isPublishedListingSource(verified.photoSource)) {
+    throw new Error('Katalog / market sitesi kaydı OFF verisiyle birleştirilmez (ambalajla doğrulanmadı).');
   }
   if (hasText(base.barcode) && base.barcode !== verified.barcode) {
     throw new Error('Farklı barkodlu kayıtlar birleştirilemez.');

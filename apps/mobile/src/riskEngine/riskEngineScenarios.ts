@@ -1187,4 +1187,26 @@ export const riskEngineScenarios: RiskEngineScenario[] = [
     expectedWarningCodes: ["PROFILE_MILK_ALLERGEN_MATCH", "PROFILE_CROSS_CONTACT_PRECAUTION", "NOVA_GROUP_4", "SWEET_SNACK_ALLERGEN_PRECAUTION"],
   },
 
+  // ── Senaryo 39 ───────────────────────────────────────────────────────────────
+  {
+    id: "scenario-39",
+    title: "Süt alerjisi + içerikte peynir — süt eşleşmesi",
+    description:
+      "2026-12-22: peynir, tereyağı ve kaymak süt ürünüdür; içerikte yalnız 'peynir' geçse de süt uyarısı çıkmalı.",
+    input: {
+      name: "kraker",
+      ingredients: "Buğday unu, bitkisel yağ, peynir tozu, tuz",
+      allergenInfo: null,
+      allergens: [],
+      additives: [],
+      novaGroup: null,
+      userProfile: {
+        allergens: ["milk"],
+        chronicSensitivities: [],
+        healthPreferences: [],
+      },
+    },
+    expectedWarningCodes: ["PROFILE_MILK_ALLERGEN_MATCH", "MISSING_ALLERGEN_INFO"],
+  },
+
 ];

@@ -30,7 +30,9 @@ const STATEMENT_TERMS: Record<string, string> = {
   'glutenli tahıllar': 'en:gluten',
   'gluten içeren tahıllar': 'en:gluten',
   buğday: 'en:gluten',
+  'buğday gluteni': 'en:gluten',
   arpa: 'en:gluten',
+  'arpa ürünü': 'en:gluten',
   çavdar: 'en:gluten',
   yulaf: 'en:gluten',
   siyez: 'en:gluten',
@@ -39,16 +41,24 @@ const STATEMENT_TERMS: Record<string, string> = {
   süt: 'en:milk',
   'süt tozu': 'en:milk',
   'süt ürünleri': 'en:milk',
+  'süt ürünü': 'en:milk',
+  süttozu: 'en:milk',
+  peynir: 'en:milk',
   'süt ve süt ürünleri': 'en:milk',
   'süt proteini': 'en:milk',
   'peynir altı suyu': 'en:milk',
   'peynir altı suyu tozu': 'en:milk',
   yumurta: 'en:eggs',
   'yumurta ürünleri': 'en:eggs',
+  'yumurta ürünü': 'en:eggs',
   susam: 'en:sesame-seeds',
   'susam tohumu': 'en:sesame-seeds',
+  'susam ürünü': 'en:sesame-seeds',
   soya: 'en:soybeans',
   'soya fasulyesi': 'en:soybeans',
+  'soya ürünü': 'en:soybeans',
+  'soya ürünleri': 'en:soybeans',
+  'soya lesitini': 'en:soybeans',
   'yer fıstığı': 'en:peanuts',
   'yerfıstığı': 'en:peanuts',
   fındık: 'en:nuts',
@@ -73,7 +83,7 @@ const STATEMENT_TERMS: Record<string, string> = {
 };
 
 /** Cümle içinde anlamı değiştirmeyen sözcükler; öğe sayılmaz. */
-const FILLER = /\b(?:iz|eser|miktarda|miktar|da|de)\b/g;
+const FILLER = /\b(?:iz|eser|miktarda|miktar|da|de|diğer)\b/g;
 
 export interface LabelAllergenStatementResult {
   /** Alerjen kontrolüne giden beyan metni (beyan + iz, olduğu gibi). */
@@ -96,6 +106,9 @@ function parseSentence(sentence: string): Sentence {
   const declared = /içerir\b|içermektedir/.test(lower);
   if (trace === declared) return null; // fiil yok ya da ikisi birden: ayrım kesin değil
   const body = lower
+    // "Buğday(Gluten)" → iki öğe; "süt & soya" → "ve" (2026-12-22).
+    .replace(/[()]/g, ',')
+    .replace(/&/g, ' ve ')
     .replace(/içerebilir|içermektedir|içerir/g, ' ')
     .replace(FILLER, ' ');
   const items = body
@@ -134,7 +147,8 @@ export function allergenInfoFromLabelStatement(
   ];
   for (const [text, expected] of fields) {
     if (!hasText(text)) continue;
-    for (const sentence of text.split(/(?<=[.!])\s+/)) {
+    // Nokta sonrası boşluk unutulmuş olabilir ("içerir.Eser miktarda…", 2026-12-22).
+    for (const sentence of text.split(/(?<=[.!])\s*(?=\p{L})/u)) {
       const parsed = parseSentence(sentence);
       if (!parsed || parsed.kind !== expected) {
         recognized = false;

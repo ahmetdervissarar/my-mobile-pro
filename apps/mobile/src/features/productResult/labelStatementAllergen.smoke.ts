@@ -21,6 +21,7 @@ import { evaluateProductRisks } from '../../riskEngine/riskEngine';
 import type { UserSensitivityProfile } from '../../userProfile/userProfileTypes';
 import { getAllergenStatusLine } from './allergenStatusLine';
 import { allergenTagDisplayName, formatAllergenTagList, getAllergenBannerData, riskInputTextsFromFacts } from './helpers';
+import { allergenInfoFromLabelStatement } from '../../../../backend/src/price/productFacts/labelAllergenStatement';
 
 const BANNED_POSITIVE = ['güvenli', 'içermez', 'garanti', 'sorun yok', 'temiz'];
 
@@ -54,6 +55,7 @@ function page(facts: ProductFacts, userProfile: UserSensitivityProfile) {
     name: facts.productName,
     ingredients: texts.ingredients,
     allergenInfo: texts.allergenInfo,
+    allergenScanText: texts.allergenScanText,
     allergens: facts.allergens ?? [],
     additives: [],
     novaGroup: null,
@@ -113,14 +115,26 @@ const recognized = (declared: string[], traces: string[]) =>
   assert.equal(banner.status, 'unknown_or_unverified');
 }
 
-// 2c. İçindekiler yok + tanınmayan beyan: "içindekiler eksik" ve "alerjen bilgisi eksik" ikisi de kalır.
+// 2c. İçindekiler yok + tanınmayan beyan: beyan yalnız taranır (2026-12-22: beyanda geçen her
+// alerjen uyarı üretir); "içindekiler eksik" ve "alerjen bilgisi eksik" uyarıları olduğu gibi kalır.
 {
   const facts = labelFacts({ allergenStatementText: 'Süt içermez.' });
-  assert.deepEqual(riskInputTextsFromFacts(facts), { ingredients: null, allergenInfo: null });
+  assert.deepEqual(riskInputTextsFromFacts(facts), { ingredients: null, allergenInfo: null, allergenScanText: 'Süt içermez.' });
   const { codes } = page(facts, profile(['milk']));
   const { codes: withoutStatement } = page(labelFacts({}), profile(['milk']));
-  assert.deepEqual(codes, withoutStatement, 'beyan hiç yokmuş gibi aynı uyarılar çıkmalı');
+  assert.ok(codes.includes('PROFILE_MILK_ALLERGEN_MATCH'), '"içermez" beyanı güvence sayılmaz; süt geçtiği için uyarı çıkar');
+  for (const code of withoutStatement) assert.ok(codes.includes(code), `beyan "eksik" uyarısını kaldırmamalı: ${code}`);
   assert.ok(codes.includes('MISSING_INGREDIENTS'));
+}
+
+// 2d. İçindekiler yok + yalnız iz beyanı: yine eşleşme var, "eksik" uyarıları kalır.
+{
+  const facts = labelFacts({ allergenStatementText: 'Eser miktarda fındık ve soya ürünü içerebilir.' });
+  const { codes, banner } = page(facts, profile(['tree_nuts', 'soy']));
+  assert.ok(codes.includes('PROFILE_TREE_NUTS_ALLERGEN_MATCH'));
+  assert.ok(codes.includes('PROFILE_SOY_ALLERGEN_MATCH'));
+  assert.ok(codes.includes('MISSING_INGREDIENTS'));
+  assert.equal(banner.status, 'unknown_or_unverified');
 }
 
 // 3. Tanınmayan beyan: fındık eşleşmesi yine aranır, ama "alerjen bilgisi eksik" kalır ve kutu doğrulanmadı der.
@@ -153,7 +167,8 @@ const recognized = (declared: string[], traces: string[]) =>
   });
   const texts = riskInputTextsFromFacts(facts);
   assert.equal(texts.allergenInfo, null);
-  assert.equal(texts.ingredients, 'Şeker, kakao.\nSüt tozu içerir.');
+  assert.equal(texts.ingredients, 'Şeker, kakao.');
+  assert.equal(texts.allergenScanText, 'Süt tozu içerir.');
   const { codes } = page(facts, profile(['milk']));
   assert.ok(codes.includes('PROFILE_MILK_ALLERGEN_MATCH'));
   assert.ok(codes.includes('MISSING_ALLERGEN_INFO'));
@@ -200,3 +215,70 @@ const recognized = (declared: string[], traces: string[]) =>
 }
 
 console.log('LABEL_STATEMENT_ALLERGEN_SMOKE_OK');
+
+// 8. Market sitesi paketindeki gerçek beyan biçimleri (2026-12-22, proje sahibi: "iz miktarda,
+// eser miktarda, içerir, içerebilir hepsi alerjen uyarısı almalı"). Beyan backend sözlüğüyle
+// yorumlanır; içindekiler olsa da olmasa da beyanda geçen her alerjen profil uyarısı üretmeli.
+{
+  type Key = UserSensitivityProfile['allergens'][number];
+  const MENTIONS: [string, Key[]][] = [
+    ['Gluten, süt ürünü içerir.Eser miktarda Susam ve Yumurta içerebilir', ['gluten_wheat', 'milk', 'sesame', 'egg']],
+    ['Eser miktarda Fındık ve Soya Ürünü içerebilir.', ['tree_nuts', 'soy']],
+    ['Yumurta, Buğday(Gluten), Süt, Soya içerir. Eser Miktarda Sert Kabuklu Meyveler içerebilir.', ['egg', 'gluten_wheat', 'milk', 'soy', 'tree_nuts']],
+    ['Badem, süt & soya içerebilir', ['tree_nuts', 'milk', 'soy']],
+    ['Un,Yumurta,Süt,Soya içerir. Eser miktarda fındık içerebilir.', ['egg', 'milk', 'soy', 'tree_nuts']],
+    ['Gluten ve süt ürünü içerir. Eser miktarda yer fıstığı, fındık, antep fıstığı, badem, ceviz, soya lesitini, yumurta ve susam ürünü içerebilir.', ['gluten_wheat', 'milk', 'peanut', 'tree_nuts', 'soy', 'egg', 'sesame']],
+    ['Buğday, Buğday gluteni, Arpa, Peynir, Süt, Sülfit içerir. Eser miktarda Yumurta, Susam, Soya, içerebilir.', ['gluten_wheat', 'milk', 'egg', 'sesame', 'soy']],
+  ];
+  const MATCH: Record<string, string> = {
+    gluten_wheat: 'PROFILE_GLUTEN_ALLERGEN_MATCH', milk: 'PROFILE_MILK_ALLERGEN_MATCH', egg: 'PROFILE_EGG_ALLERGEN_MATCH',
+    soy: 'PROFILE_SOY_ALLERGEN_MATCH', sesame: 'PROFILE_SESAME_ALLERGEN_MATCH', tree_nuts: 'PROFILE_TREE_NUTS_ALLERGEN_MATCH',
+    peanut: 'PROFILE_PEANUT_ALLERGEN_MATCH',
+  };
+  const split = (statement: string) => {
+    const sentences = statement.split(/(?<=[.!])\s*(?=\p{L})/u).map((x) => x.trim()).filter(Boolean);
+    const isTrace = (x: string) => /içerebilir/.test(x.toLocaleLowerCase('tr-TR'));
+    return { declared: sentences.filter((x) => !isTrace(x)).join(' ') || null, trace: sentences.filter(isTrace).join(' ') || null };
+  };
+  for (const [statement, keys] of MENTIONS) {
+    const { declared, trace } = split(statement);
+    const parsed = allergenInfoFromLabelStatement(declared, trace);
+    for (const ingredientsText of [null, 'Şeker, kakao yağı.']) {
+      const facts = labelFacts({
+        ingredientsText,
+        allergenStatementText: parsed?.statementText ?? statement,
+        allergenInfo: parsed?.allergenInfo ?? { dataStatus: 'unknown', declaredAllergens: [], traceAllergens: [], source: 'none' },
+      });
+      for (const key of keys) {
+        const { codes } = page(facts, profile([key]));
+        assert.ok(codes.includes(MATCH[key]), `"${statement}" (içindekiler ${ingredientsText ? 'var' : 'yok'}) → ${key} uyarısı çıkmalı`);
+      }
+    }
+  }
+}
+
+// 9. Alerjen incelemesi F1 (2026-12-22): "Peynir içerir." tanınıp "eksik" uyarısını kaldırır;
+// laktoz profili yine uyarı almalı (içindekilerde süt geçmese de).
+for (const declared of ['Peynir içerir.', 'Peynir altı suyu içerir.']) {
+  for (const ingredientsText of [null, 'Şeker, kakao yağı.']) {
+    const parsed = allergenInfoFromLabelStatement(declared, null);
+    const facts = labelFacts({ ingredientsText, allergenStatementText: declared, allergenInfo: parsed?.allergenInfo ?? undefined });
+    const { codes } = page(facts, profile(['lactose']));
+    assert.ok(codes.includes('PROFILE_LACTOSE_ALLERGEN_MATCH'), `${declared} → laktoz uyarısı çıkmalı`);
+  }
+}
+
+// 10. OFF yapılandırılmış iz etiketi (beyan metni yok) de taranır; "en:nuts" Türkçe adıyla eşleşir.
+{
+  const facts = labelFacts({
+    dataSource: 'off',
+    ingredientsText: 'Şeker, kakao yağı.',
+    allergens: ['en:milk'],
+    allergenInfo: { dataStatus: 'present', declaredAllergens: ['en:milk'], traceAllergens: ['en:nuts', 'en:peanuts'], source: 'off_structured' },
+  });
+  const nuts = page(facts, profile(['tree_nuts'])).codes;
+  assert.ok(nuts.includes('PROFILE_TREE_NUTS_ALLERGEN_MATCH'), 'OFF iz etiketi en:nuts uyarı üretmeli');
+  assert.ok(page(facts, profile(['peanut'])).codes.includes('PROFILE_PEANUT_ALLERGEN_MATCH'), 'OFF iz etiketi en:peanuts uyarı üretmeli');
+}
+
+console.log('LABEL_STATEMENT_ALLERGEN_MARKET_FORMS_OK');

@@ -50,6 +50,13 @@ export interface ProductRiskInput {
   allergenInfo?: string | null;
   /** Alerjen listesi (dizi form — product-result ekranından gelir) */
   allergens?: string[];
+  /**
+   * Yalnız alerjen EŞLEŞMESİ için taranan metin (ör. tanınmayan ya da yalnız
+   * "içerebilir" diyen etiket beyanı). Veri varlığı SAYILMAZ: "içindekiler/alerjen
+   * bilgisi eksik" uyarılarını kaldırmaz (proje sahibi kararı 2026-12-22: iz, eser,
+   * içerir, içerebilir — beyanda geçen her alerjen uyarı üretmeli).
+   */
+  allergenScanText?: string | null;
   /** Katkı maddesi içerip içermediğini belirten bayrak */
   hasAdditives?: boolean | null;
   /** Katkı maddesi listesi (dizi form — product-result ekranından gelir) */
@@ -187,6 +194,7 @@ function productContainsAny(product: ProductRiskInput, keywords: string[]): bool
       product.ingredients ?? "",
       product.allergenInfo ?? "",
       (product.allergens ?? []).join(" "),
+      product.allergenScanText ?? "",
     ].join(" "),
   );
 
@@ -280,6 +288,12 @@ const MILK_KEYWORDS = [
   "dairy",
   "yoğurt",
   "yogurt",
+  // Peynir, tereyağı ve kaymak süt ürünüdür (2026-12-22: "peynir" beyanı/içeriği
+  // süt eşleşmesi üretmiyordu). "butter" bilerek yok: "cocoa butter" süt değildir.
+  "peynir",
+  "cheese",
+  "tereyağ",
+  "kaymak",
   "süt",
   "milk",
 ];
@@ -291,6 +305,13 @@ const MILK_KEYWORDS = [
 const LACTOSE_KEYWORDS = [
   "laktoz",
   "lactose",
+  // Alerjen incelemesi F1 (2026-12-22): "Peynir içerir." beyanı tanınıp "eksik"
+  // uyarısını kaldırınca laktoz profili hiç uyarı almıyordu. Temkinli yönde eklendi.
+  "peynir",
+  "cheese",
+  "tereyağ",
+  "kaymak",
+  "yoğurt",
   "süt",
   "milk",
   "dairy",

@@ -17,6 +17,7 @@ const PRODUCT_FACTS_SOURCE_LABELS: Record<ProductFactsSource, string> = {
   label_unverified: 'Etiketten okundu, doğrulanmadı',
   beta_inference: 'Beta çıkarım',
   manufacturer_catalog: 'Üretici kataloğu (ambalajla doğrulanmadı)',
+  retailer_listing: 'Market sitesi ürün kartı (ambalajla doğrulanmadı)',
 };
 
 export const UNKNOWN_PRODUCT_FACTS_SOURCE_LABEL = 'Kaynak belirtilmemiş';

@@ -159,6 +159,7 @@ export default function ProductResultScreen() {
         name: backendProductFacts.productName ?? priceResolution?.result.productName ?? result.name ?? null,
         ingredients: riskTexts.ingredients,
         allergenInfo: riskTexts.allergenInfo,
+        allergenScanText: riskTexts.allergenScanText,
         allergens: backendProductFacts.allergens ?? [],
         additives: backendProductFacts.additives ?? [],
         novaGroup: backendProductFacts.novaGroup ?? null,

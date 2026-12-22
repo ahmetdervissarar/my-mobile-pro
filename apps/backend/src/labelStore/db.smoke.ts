@@ -447,6 +447,10 @@ function approvedWithKind(declared: CreateCandidateInput['declaredProductKind'],
   recordExtraction(catalog.id, { ...read(milkFields), reader: 'pdf_text' });
   assert.equal(getCandidate(catalog.id)!.extractRead!.reader, 'pdf_text');
 
+  const listing = createCandidate({ ...baseCandidate, photoSource: 'retailer_listing' });
+  recordExtraction(listing.id, { ...read(milkFields), reader: 'listing_text' });
+  assert.equal(getCandidate(listing.id)!.extractRead!.reader, 'listing_text', 'market kartı okuyucu türü yazılabilmeli');
+
   // İkinci açılışta göç yeniden çalışmamalı ve veri aynı kalmalı.
   __resetLabelStoreDbForTesting(dbPath);
   assert.equal(getCandidate(catalog.id)!.photoSource, 'manufacturer_catalog');

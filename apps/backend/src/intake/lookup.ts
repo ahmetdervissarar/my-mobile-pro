@@ -208,9 +208,10 @@ function withoutSlotsCoveredByVerified(
   slots: IntakePhotoSlot[],
   verified: VerifiedLabelProduct | null,
 ): IntakePhotoSlot[] {
-  // Üretici kataloğundan onaylı kayıt da bilgiyi karşılar (proje sahibi kararı
-  // 2026-12-21): katalog ürünleri gönüllüden yeniden istenmez; ambalaj
-  // doğrulaması ürünlerin ~%10'luk numunesiyle ayrıca yapılır (katalog-numune.mts).
+  // Üretici kataloğundan ya da market sitesi kartından onaylı kayıt da bilgiyi
+  // karşılar (proje sahibi kararları 2026-12-21 / 2026-12-22): bu ürünler
+  // gönüllüden yeniden istenmez; ambalaj doğrulaması ~%10'luk numuneyle ayrıca
+  // yapılır (katalog-numune.mts, market-paket.mts).
   if (!verified) return slots;
   const { fields } = verified;
   const nutrition = fields.nutritionPer100;

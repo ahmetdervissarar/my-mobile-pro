@@ -270,13 +270,15 @@ export interface EnrichedMarketOffer {
  * apps/backend/src/price/productFacts/types.ts — ikisi AYNI değişiklikte
  * güncellenir. Kullanıcıya görünen ad: productFactsSourceLabel.ts.
  * 'manufacturer_catalog': üretici kataloğundan alınmış, ambalajla doğrulanmamış kayıt.
+ * 'retailer_listing': market sitesindeki ürün kartından alınmış, ambalajla doğrulanmamış kayıt.
  */
 export type ProductFactsSource =
   | 'off'
   | 'rafskoru_verified'
   | 'label_unverified'
   | 'beta_inference'
-  | 'manufacturer_catalog';
+  | 'manufacturer_catalog'
+  | 'retailer_listing';
 
 export type ProductFactsNutriScoreGrade = 'A' | 'B' | 'C' | 'D' | 'E';
 

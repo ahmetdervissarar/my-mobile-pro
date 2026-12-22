@@ -21,14 +21,28 @@
  * verisiyle birleştirilmez. Gönüllüden yeniden istenmez; ambalaj doğrulaması
  * ~%10'luk numuneyle yapılır (scripts/label-pipeline/katalog-numune.mts).
  */
-export type LabelPhotoSource = 'off_photo' | 'intake' | 'user_app' | 'manufacturer_catalog';
+/*
+ * 'retailer_listing': bir market sitesindeki ürün kartından derlenmiş kayıt
+ * (proje sahibi kararı 2026-12-22; ilk paket: Sarıyer Market). Ambalaj değildir;
+ * kural ve gösterim 'manufacturer_catalog' ile aynıdır: kendi kaynağıyla görünür,
+ * OFF verisiyle birleştirilmez, ambalaj doğrulaması ~%10 numuneyle yapılır.
+ * RafSkoru bu siteden kendisi veri toplamaz (CLAUDE.md: izinsiz scraping yasak).
+ */
+export type LabelPhotoSource = 'off_photo' | 'intake' | 'user_app' | 'manufacturer_catalog' | 'retailer_listing';
+
+/** Ambalaj fotoğrafı olmayan, yayımlanmış kaynak (katalog / market sitesi). */
+export function isPublishedListingSource(source: LabelPhotoSource): source is 'manufacturer_catalog' | 'retailer_listing' {
+  return source === 'manufacturer_catalog' || source === 'retailer_listing';
+}
 
 /**
  * Okumayı hangi çalıştırma biçiminin yaptığı (ADR-009 §9).
  * 'pdf_text': değerler katalog PDF'inin metin katmanından makineyle ayrıştırıldı
  * (görsel okuma yok). Böyle iki okuma birbirinden bağımsız değildir.
+ * 'listing_text': değerler market sitesi ürün kartının metninden alındı (görsel
+ * okuma yok); iki okuma aynı metindir, bağımsız değildir.
  */
-export type LabelReaderKind = 'desktop_session' | 'api' | 'pdf_text';
+export type LabelReaderKind = 'desktop_session' | 'api' | 'pdf_text' | 'listing_text';
 
 export type LabelPhotoSlot = 'front' | 'ingredients' | 'nutrition';
 

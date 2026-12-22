@@ -69,6 +69,14 @@ export const PRODUCT_FACTS_SOURCE_POLICY: Record<ProductFactsSource, ProductFact
     suitabilityDecisionSupport: 'never',
     isHumanVerified: false,
   },
+  // Market sitesi ürün kartı: üreticinin ambalaj bilgisinin market tarafından
+  // aktarılmış hâli; ambalajla karşılaştırılmamıştır. Katalogla aynı sınırlar.
+  retailer_listing: {
+    confidenceCeiling: 'medium',
+    mayProduceAllergenWarning: true,
+    suitabilityDecisionSupport: 'never',
+    isHumanVerified: false,
+  },
 };
 
 const CONFIDENCE_RANK: Record<ProductFactsConfidence, number> = { low: 0, medium: 1, high: 2 };

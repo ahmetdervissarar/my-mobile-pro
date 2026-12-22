@@ -130,6 +130,11 @@ const escaping = makeCandidate(
   const declaredMessage = labelReviewFlags(declared)[0].message;
   assert.match(declaredMessage, /Alerjen Bildirimi/);
   assert.doesNotMatch(declaredMessage, /bilgisi yoktur|miktarından alındı/);
+  // Market sitesi kartı: ambalaj olmadığı ve okumaların bağımsız olmadığı söylenir.
+  const listingFlags = labelReviewFlags({ ...frontOnly, photoSource: 'retailer_listing' });
+  assert.equal(listingFlags[0].code, 'retailer_listing_source');
+  assert.match(listingFlags[0].message, /market sitesi/);
+  assert.match(listingFlags[0].message, /bağımsız değildir/);
   assert.equal(getCandidate(cracker.id)!.status, 'agreed', 'uyarı hesabı adayı değiştirmemeli');
 }
 

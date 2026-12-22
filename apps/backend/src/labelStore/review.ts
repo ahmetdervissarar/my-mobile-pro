@@ -21,7 +21,8 @@ export type LabelReviewFlagCode =
   | 'manufacturer_free_from_claim'
   | 'ingredients_may_be_incomplete'
   | 'reader_notes'
-  | 'manufacturer_catalog_source';
+  | 'manufacturer_catalog_source'
+  | 'retailer_listing_source';
 
 export interface LabelReviewFlag {
   code: LabelReviewFlagCode;
@@ -89,6 +90,17 @@ export function labelReviewFlags(candidate: LabelCandidate): LabelReviewFlag[] {
             'Değerlerin bu birime uyduğunu kontrol edin.'
           : 'Besin tablosunun birimi katalogda yazılı.',
       ].join(' '),
+    });
+  }
+
+  if (candidate.photoSource === 'retailer_listing') {
+    flags.push({
+      code: 'retailer_listing_source',
+      message:
+        'Bu kayıt bir market sitesindeki ürün kartından alındı; ambalaj fotoğrafı değildir. İki okuma da aynı ' +
+        'kart metnidir, birbirinden bağımsız değildir. Tek gerçek görsel ön yüzdür; diğerleri kart metninin ' +
+        'çizimidir. Değerleri kaynak bağlantısındaki kartla karşılaştırın. Uygulamada "Market sitesi ürün kartı ' +
+        '(ambalajla doğrulanmadı)" olarak görünür.',
     });
   }
 
