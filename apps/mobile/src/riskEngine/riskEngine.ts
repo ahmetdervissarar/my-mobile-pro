@@ -120,6 +120,7 @@ const PRIORITY_ORDER: string[] = [
   "PROFILE_GLUTEN_ALLERGEN_MATCH",
   "PROFILE_MILK_ALLERGEN_MATCH",
   "PROFILE_LACTOSE_ALLERGEN_MATCH",
+  "PROFILE_LACTOSE_FREE_CLAIM",
   "PROFILE_TREE_NUTS_ALLERGEN_MATCH",
   "PROFILE_SESAME_ALLERGEN_MATCH",
   "PROFILE_FISH_ALLERGEN_MATCH",
@@ -199,6 +200,31 @@ function productContainsAny(product: ProductRiskInput, keywords: string[]): bool
   );
 
   return keywords.some((kw) => combined.includes(normalizeText(kw)));
+}
+
+/**
+ * Ürün düzeyinde laktozsuz beyanı var mı (alerjen incelemesi B2). Temkinli:
+ *  - içindekiler metni gerekir; "laktozsuz …" ifadesi virgüle kadar çıkarıldıktan
+ *    sonra içindekilerde başka süt/laktoz bileşeni kalırsa beyan bileşen düzeyidir
+ *    ("laktozsuz tereyağ, süt tozu") → hayır;
+ *  - herhangi bir metinde "laktozsuz" dışında "laktoz" sözcüğü geçerse → hayır;
+ *  - olumsuzluk ya da çapraz bulaşma bağlamı ("laktozsuz değildir", "aynı hatta") → hayır.
+ */
+export function hasLactoseFreeClaim(ingredients: string | null | undefined, otherTexts: (string | null | undefined)[] = []): boolean {
+  const ing = normalizeText(ingredients ?? "");
+  if (!ing.trim()) return false;
+  const all = [ing, ...otherTexts.map((t) => normalizeText(t ?? ""))].join(" . ");
+  if (!LACTOSE_FREE_CLAIMS.some((claim) => all.includes(normalizeText(claim)))) return false;
+  if (LACTOSE_FREE_CANCEL.test(all)) return false;
+  // "laktozsuz" / "laktoz icermez" dışındaki her "laktoz" geçişi çelişkidir.
+  if (/laktoz(?!suz|\s+icermez)/.test(all) || /(?<![a-z])lactose(?![- ]free)/.test(all)) return false;
+  const rest = ing.replace(/(?:laktozsuz|lactose[- ]free)[^,.;()]*/g, " ");
+  return !LACTOSE_KEYWORDS.some((kw) => rest.includes(normalizeText(kw)));
+}
+
+/** Etiket metninde laktozsuz beyanı var mı (ürün adı dışarıda). */
+function productHasLactoseFreeClaim(product: ProductRiskInput): boolean {
+  return hasLactoseFreeClaim(product.ingredients, [product.allergenInfo, product.allergenScanText]);
 }
 
 /**
@@ -296,6 +322,10 @@ const MILK_KEYWORDS = [
   "kaymak",
   "süt",
   "milk",
+  // Laktoz süt alerjenidir (TGK: süt ve süt ürünleri, laktoz dâhil; 2026-12-22).
+  "laktoz",
+  "lactose",
+  "kefir",
 ];
 
 /**
@@ -312,11 +342,23 @@ const LACTOSE_KEYWORDS = [
   "tereyağ",
   "kaymak",
   "yoğurt",
+  "kefir",
   "süt",
   "milk",
   "dairy",
   "whey",
 ];
+
+/**
+ * Etiketteki laktozsuz beyanı (2026-12-22, proje sahibi kararı; alerjen incelemesi B2).
+ * Bilgi notudur: laktoz eşleşmesi (kırmızı) KALDIRILMAZ — laktozsuzun kırmızıyı düşürmesi
+ * gıda uzmanı teyidine bağlıdır. Yalnız içindekiler,
+ * alerjen beyanı ve taranan beyan metninde aranır; ürün adına bakılmaz.
+ * Süt alerjisini ETKİLEMEZ: laktozsuz süt yine süttür.
+ */
+const LACTOSE_FREE_CLAIMS = ["laktozsuz", "laktoz icermez", "lactose free", "lactose-free"];
+/** Laktozsuz beyanını geçersiz kılan bağlam: olumsuzluk ya da çapraz bulaşma cümlesi. */
+const LACTOSE_FREE_CANCEL = /laktozsuz (?:degil|olmayan)|(?:ayni|ortak) (?:hat|tesis|uretim)|hatlarinda|tesiste/;
 
 /**
  * Ağaç yemişleri (tree nuts) arama terimleri.
@@ -327,6 +369,8 @@ const TREE_NUTS_KEYWORDS = [
   "hazelnut butter",
   "almond butter",
   "fındık",
+  // Ünsüz yumuşaması: "fındığı" (alerjen incelemesi B1, 2026-12-22).
+  "fındığ",
   "hazelnut",
   "badem",
   "almond",
@@ -364,6 +408,8 @@ const FISH_KEYWORDS = [
   "levrek",
   "sea bass",
   "balık",
+  // "balığı" (ünsüz yumuşaması; alerjen incelemesi B1, 2026-12-22).
+  "balığ",
   "fish",
 ];
 
@@ -390,6 +436,11 @@ const SHELLFISH_KEYWORDS = [
   "kabuklu deniz ürünü",
   // Çoğul biçim ("ürünleri") tekil anahtarı alt dizge olarak içermez (2026-12-22).
   "kabuklu deniz ürün",
+  // Alerjen incelemesi B1 (2026-12-22): beyanda geçen diğer biçimler. Yumuşakçalar
+  // ayrı profil anahtarı olmadığından temkinli yönde kabuklu deniz ürünü sayılır.
+  "kabuklu deniz hayvan",
+  "kabuklular",
+  "yumuşakça",
   "shellfish",
   "karides",
   "shrimp",
@@ -700,6 +751,18 @@ export function evaluateProductRisks(product: ProductRiskInput): ProductRiskResu
           "Bu uyarı tıbbi hüküm niteliği taşımaz; porsiyon ve içerik bilgisiyle birlikte değerlendirilmelidir.",
         level: "medium",
       });
+      // Profil Kural A6b (2026-12-22): etiket laktozsuz beyan ediyorsa ek bilgi notu.
+      // Kırmızı uyarı yerinde kalır (alerjen incelemesi B2 / M1; gıda uzmanı teyidi bekliyor).
+      if (productHasLactoseFreeClaim(product)) {
+        warnings.push({
+          code: "PROFILE_LACTOSE_FREE_CLAIM",
+          title: "Laktozsuz beyanı",
+          message:
+            "Ürün etiketinde laktozsuz olduğu beyan ediliyor. Laktozsuz ürünlerde de az miktarda " +
+            "laktoz kalabilir; hassasiyetiniz yüksekse etiketi kontrol edin, gerekirse uzmana danışın.",
+          level: "low",
+        });
+      }
     }
 
     // ── Profil Kural A7: Ağaç yemişleri hassasiyeti + içerikte fındık/nut beyanı ─

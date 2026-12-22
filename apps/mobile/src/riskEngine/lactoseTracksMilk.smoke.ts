@@ -106,6 +106,8 @@ function lactosePerKey(evaluation: ReturnType<typeof evaluateCatalogAllergenData
 // naif alt-dizge eşleşmesi yüzünden "laktoz" uyarısını TETİKLER. Bu, D1'in
 // temkinli yönünde kabul edilen bir davranıştır (fazla uyarmak az uyarmaktan
 // güvenlidir) — riskEngine'in kelime listesine DOKUNULMAZ (bkz. ADR-004).
+// 2026-12-22: laktozsuz beyanı yalnız ek bilgi notu üretir (PROFILE_LACTOSE_FREE_CLAIM);
+// kırmızı eşleşme ve bu çip davranışı değişmez (alerjen incelemesi B2/M1).
 {
   const lactoseFree = data({
     dataStatus: 'present',

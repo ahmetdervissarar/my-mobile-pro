@@ -243,6 +243,17 @@ export interface AllergenBannerData {
    * ÜRETİLMEZ).
    */
   perKey: AllergenProfileKeyResult[];
+  /**
+   * Etiketteki alerjen beyanının kendisi (beyan + iz, olduğu gibi), varsa
+   * (2026-12-22). Tanınmayan bir sözcük gizlenmesin diye ayrıntı panelinde aynen
+   * gösterilir; yeni bir karar üretmez.
+   */
+  statementText?: string | null;
+  /**
+   * Beyanda listeye çevrilemeyen sözcük kaldı (allergenInfo.partial, alerjen
+   * incelemesi B1): liste eksik olabilir, satır "beyan tam okunamadı" der.
+   */
+  statementPartial?: boolean;
 }
 
 /**
@@ -265,12 +276,14 @@ export function getAllergenBannerData(input: {
     );
     const traceList = (allergenInfo.traceAllergens ?? []).map((tag) => formatAllergenTagList([tag]));
 
+    const statementPartial = allergenInfo.partial === true;
+
     if (declaredList.length > 0) {
-      return { status: 'declared_contains', declaredList, traceList, criticalMatches, displayInfo: null, perKey: [] };
+      return { status: 'declared_contains', declaredList, traceList, criticalMatches, displayInfo: null, perKey: [], statementPartial };
     }
 
     if (traceList.length > 0) {
-      return { status: 'trace_may_contain', declaredList, traceList, criticalMatches, displayInfo: null, perKey: [] };
+      return { status: 'trace_may_contain', declaredList, traceList, criticalMatches, displayInfo: null, perKey: [], statementPartial };
     }
 
     return {
@@ -447,10 +460,11 @@ export const riskLevelLabel: Record<RiskLevel, string> = {
 /**
  * Risk motoruna giden metinler (2026-12-21). Yeni bir alerjen kararı ÜRETMEZ:
  * yalnız backend'in verdiği beyan metnini doğru girdiye koyar.
- *  - Beyanın tamamı tanındıysa (allergenInfo.source 'label_statement') beyan,
- *    risk motorunun alerjen bilgisi girdisine gider: eşleşmeler aranır ve
- *    "alerjen bilgisi eksik" uyarısı kalkar (ekrandaki kutu da beyanı gösterir).
- *  - Tanınmadıysa ya da yalnız iz bildiriyorsa beyan allergenScanText olarak
+ *  - Beyan tanındıysa (allergenInfo 'present', source 'label_statement', kısmi
+ *    değil) beyan, risk motorunun alerjen bilgisi girdisine gider: eşleşmeler
+ *    aranır ve "alerjen bilgisi eksik" uyarısı kalkar (kutu da beyanı gösterir).
+ *  - Tanınmadıysa, kısmi okunduysa (allergenInfo.partial) ya da yalnız iz
+ *    bildiriyorsa beyan allergenScanText olarak
  *    gider: içindekiler olsa da olmasa da eşleşme aranır, ama veri varlığı
  *    sayılmaz — "içindekiler / alerjen bilgisi eksik" uyarıları KALIR
  *    (2026-12-22: iz, eser, içerir, içerebilir — her alerjen uyarı üretmeli).
@@ -473,7 +487,12 @@ export function riskInputTextsFromFacts(facts: Pick<
   ].filter((tag) => typeof tag === 'string' && tag.trim());
   const tagNames = [...new Set(tags.map(allergenTagDisplayName))].join(', ');
   const scan = (text: string | null) => [text, tagNames].filter(Boolean).join('\n') || null;
-  if (statement && facts.allergenInfo?.dataStatus === 'present' && facts.allergenInfo.source === 'label_statement') {
+  if (
+    statement &&
+    facts.allergenInfo?.dataStatus === 'present' &&
+    facts.allergenInfo.source === 'label_statement' &&
+    facts.allergenInfo.partial !== true
+  ) {
     return { ingredients, allergenInfo: statement, allergenScanText: scan(null) };
   }
   // Tanınmayan ya da yalnız iz bildiren beyan: yine de taranır (her alerjen uyarı

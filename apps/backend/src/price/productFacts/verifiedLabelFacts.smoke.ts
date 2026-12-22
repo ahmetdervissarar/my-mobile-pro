@@ -151,7 +151,7 @@ function offFacts(overrides: Partial<ProductFacts> = {}): ProductFacts {
     verified({
       productName: 'Tam Yağlı Süt',
       ingredientsText: 'Pastörize inek sütü',
-      allergenStatementText: 'Süt ürünüdür.',
+      allergenStatementText: 'Gluten içermez.',
       traceStatementText: 'Eser miktarda fındık içerebilir.',
     }),
   );
@@ -164,10 +164,10 @@ function offFacts(overrides: Partial<ProductFacts> = {}): ProductFacts {
   assert.equal(facts.verifiedAt, '2026-11-14T12:00:00.000Z');
   assert.equal(facts.fieldSources, undefined, 'tek kaynaklı veride fieldSources olmamalı');
 
-  // "Süt ürünüdür." fiilsiz cümledir (içerir/içerebilir yok): beyan tanınmaz, alerjen
-  // durumu "bilinmiyor" kalır; metin yine de alerjen kontrolüne gider.
+  // Olumsuzluk ("içermez") varsa beyan kesin değildir: alerjen durumu "bilinmiyor"
+  // kalır; metin yine de alerjen kontrolüne gider (2026-12-22 esnek okuma).
   assert.deepEqual(facts.allergenInfo, { dataStatus: 'unknown', declaredAllergens: [], traceAllergens: [], source: 'none' });
-  assert.equal(facts.allergenStatementText, 'Süt ürünüdür. Eser miktarda fındık içerebilir.');
+  assert.equal(facts.allergenStatementText, 'Gluten içermez. Eser miktarda fındık içerebilir.');
   assert.equal(facts.allergens, undefined);
   assert.equal(facts.traceAllergens, undefined);
   assert.equal(facts.catalogAllergenData, undefined);
@@ -622,17 +622,43 @@ for (const dataSource of ['beta_inference', 'label_unverified', 'rafskoru_verifi
   // Hem beyan hem iz alanında aynı alerjen: yalnız "içerir" listesinde kalır.
   assert.deepEqual(factsFor('Süt içerir.', 'Süt içerebilir.').allergenInfo?.traceAllergens, []);
 
-  // "Laktoz" sözlükte yok (süt anahtarları laktozu kapsamaz): tanınmaz.
-  assert.deepEqual(factsFor('Laktoz içerir.', null).allergenInfo, unknown);
+  // "Laktoz" süt alerjenidir (TGK: süt ve süt ürünleri, laktoz dâhil; 2026-12-22).
+  assert.deepEqual(factsFor('Laktoz içerir.', null).allergenInfo?.declaredAllergens, ['en:milk']);
+
+  // Esnek okuma (proje sahibi kararı 2026-12-22): birleşik cümle, fiilsiz liste, tanınmayan
+  // sözcük ve "aynı tesiste" cümlesi beyanı geçersiz kılmaz. Tanınmayan sözcük ("un",
+  // "tohumu", "vb.") listeye girmez; beyan metni ayrıntı panelinde aynen gösterilir.
+  for (const [declared, trace, d, t] of [
+    ['Gluten içerir, iz miktarda susam içerebilir.', null, ['en:gluten'], ['en:sesame-seeds']],
+    ['Gluten ve lupin tohumu içerir.', null, ['en:gluten', 'en:lupin'], []],
+    ['Gluten.', null, ['en:gluten'], []],
+    ['Gluten içerir. Aynı tesiste fındık işlenmektedir.', null, ['en:gluten'], ['en:nuts']],
+    ['Süt ve süt ürünleri', null, ['en:milk'], []],
+    ['Pastörize inek sütü', null, ['en:milk'], []],
+    ['Un,Süt ,Yumurta ,Soya içerir.', null, ['en:milk', 'en:eggs', 'en:soybeans'], []],
+    ['Fındık, antep fıstığı, badem vb. çeşitleri içerir.', null, ['en:nuts'], []],
+  ] as const) {
+    const facts = factsFor(declared, trace);
+    assert.equal(facts.allergenInfo?.dataStatus, 'present', `tanınmalı: ${declared}`);
+    assert.deepEqual(facts.allergenInfo?.declaredAllergens, [...d], `içerir: ${declared}`);
+    assert.deepEqual(facts.allergenInfo?.traceAllergens, [...t], `iz: ${declared}`);
+    assert.ok(!facts.missingFields!.includes('allergens'));
+  }
+  // Anlamı bilinmeyen sözcük kalan beyan kısmi işaretlenir (alerjen incelemesi B1).
+  for (const declared of ['Un,Süt ,Yumurta ,Soya içerir.', 'Fındık, antep fıstığı, badem vb. çeşitleri içerir.']) {
+    assert.equal(factsFor(declared, null).allergenInfo?.partial, true, declared);
+  }
+  for (const declared of ['Süt ve süt ürünleri', 'Pastörize inek sütü', 'Gluten ve lupin tohumu içerir.']) {
+    assert.equal(factsFor(declared, null).allergenInfo?.partial, undefined, `kısmi olmamalı: ${declared}`);
+  }
 
   // Tanınmayan durumlar: allergenInfo "bilinmiyor" kalır, metin kontrolde kalır, eksik alan işaretlenir.
   for (const [declared, trace] of [
-    ['Gluten içerir, iz miktarda susam içerebilir.', null], // aynı cümlede iki fiil
-    ['Gluten ve lupin tohumu içerir.', null], // sözlükte olmayan öğe: kısmi liste üretilmez
-    ['Bu ürün gluten içermez.', null], // üretici iddiası, beyan değil
-    ['Gluten.', null], // fiil yok
-    [null, 'Gluten içerir.'], // iz alanında "içerir": tutarsız
-    ['Gluten içerir. Aynı tesiste fındık işlenmektedir.', null], // ikinci cümle tanınmıyor
+    ['Bu ürün gluten içermez.', null], // olumsuzluk: beyan değil
+    ['Glutensiz.', null], // olumsuzluk eki
+    ['Laktozsuz yoğurt, iz miktarda gluten içeren tahıllar', null], // olumsuzluk + iz
+    [null, 'Gluten içerir.'], // yalnız iz alanı: "içerir" kısmı bilinmiyor (O2)
+    ['Bilgi için müşteri hizmetlerini arayın.', null], // alerjen öğesi yok
   ] as const) {
     const facts = factsFor(declared, trace);
     assert.deepEqual(facts.allergenInfo, unknown, `tanınmamalı: ${declared ?? ''} ${trace ?? ''}`);
@@ -675,12 +701,6 @@ for (const dataSource of ['beta_inference', 'label_unverified', 'rafskoru_verifi
     const parsed = productFactsFromVerifiedLabel(verified({ allergenStatementText: declared, traceStatementText: trace })).facts;
     assert.deepEqual(parsed.allergenInfo?.declaredAllergens, d, `${declared}`);
     assert.deepEqual(parsed.allergenInfo?.traceAllergens, t, `${trace}`);
-  }
-  // Bilinmeyen öğe ("un", "vb. çeşitleri") tanınmaz: kısmi liste üretilmez (fail-closed).
-  for (const declared of ['Un,Süt ,Yumurta ,Soya içerir.', 'Fındık, antep fıstığı, badem vb. çeşitleri içerir.']) {
-    const parsed = productFactsFromVerifiedLabel(verified({ allergenStatementText: declared })).facts;
-    assert.equal(parsed.allergenInfo?.dataStatus, 'unknown', declared);
-    assert.ok(parsed.allergenStatementText, 'metin yine de alerjen taramasına gitmeli');
   }
 
   // OFF ile birleştirme: tabandaki alerjen bilgisi AYNEN kalır; beyan metni yalnız ek eşleşme için eklenir.

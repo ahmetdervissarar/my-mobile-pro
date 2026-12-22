@@ -189,6 +189,7 @@ const recognized = (declared: string[], traces: string[]) =>
   const profileKey: Record<string, UserSensitivityProfile['allergens'][number]> = {
     'en:gluten': 'gluten_wheat', 'en:milk': 'milk', 'en:eggs': 'egg', 'en:sesame-seeds': 'sesame',
     'en:soybeans': 'soy', 'en:peanuts': 'peanut', 'en:nuts': 'tree_nuts', 'en:fish': 'fish', 'en:crustaceans': 'shellfish',
+    'en:molluscs': 'shellfish',
   };
   const misses: string[] = [];
   for (const [term, tag] of pairs) {
@@ -282,3 +283,131 @@ for (const declared of ['Peynir içerir.', 'Peynir altı suyu içerir.']) {
 }
 
 console.log('LABEL_STATEMENT_ALLERGEN_MARKET_FORMS_OK');
+
+// 11. Esnek okuma (proje sahibi kararı 2026-12-22): market/etiket alanındaki fiilsiz,
+// çoğul ya da açıklamalı beyanlar tanınır; kutu "içerir" der, "eksik" uyarısı kalkar.
+for (const [declared, trace, expectDeclared, expectTrace] of [
+  ['Süt ve süt ürünleri', null, ['Süt'], []],
+  ['Pastörize inek sütü', null, ['Süt'], []],
+  ['İNEK SÜTÜ', null, ['Süt'], []],
+  ['Laktoz', null, ['Süt'], []],
+  ['Süt ürünü içerir.', 'Eser miktarda gluten, yer fıstığı, sert kabuklu meyveler, soya, yumurta ve susam ürünleri içerebilir.', ['Süt'],
+    ['Gluten / Buğday', 'Yer fıstığı', 'Fındık / Ağaç yemişleri', 'Soya', 'Yumurta', 'Susam']],
+  ['Gluten içerir, susam içerebilir.', null, ['Gluten / Buğday'], ['Susam']],
+] as const) {
+  const parsed = allergenInfoFromLabelStatement(declared, trace);
+  assert.equal(parsed?.allergenInfo?.dataStatus, 'present', `${declared} → tanınmalı`);
+  const facts = labelFacts({
+    ingredientsText: null,
+    allergenStatementText: parsed!.statementText,
+    allergenInfo: parsed!.allergenInfo!,
+    missingFields: [],
+  });
+  const { codes, banner } = page(facts, profile(['milk', 'lactose']));
+  assert.equal(banner.status, 'declared_contains', `${declared} → kutu "içerir" demeli`);
+  assert.deepEqual(banner.declaredList, [...expectDeclared], `${declared} → içerir listesi`);
+  assert.deepEqual(banner.traceList, [...expectTrace], `${declared} → içerebilir listesi`);
+  assert.ok(
+    !codes.includes('MISSING_ALLERGEN_INFO') && !codes.includes('PROFILE_ALLERGEN_INFO_MISSING'),
+    `${declared} → "alerjen bilgisi eksik" denmemeli`,
+  );
+  if ((expectDeclared as readonly string[]).includes('Süt')) {
+    assert.ok(codes.includes('PROFILE_MILK_ALLERGEN_MATCH'), `${declared} → süt uyarısı`);
+    assert.ok(codes.includes('PROFILE_LACTOSE_ALLERGEN_MATCH'), `${declared} → laktoz uyarısı`);
+  }
+}
+
+// 12. Olumsuzluk varsa beyan "present" değildir (fail-closed): kutu doğrulanmadı, "eksik" uyarısı
+// kalır, metin yine taranır (gluten iz eşleşmesi çıkar).
+for (const declared of [
+  'Laktozsuz Doğal Probiyotikli Yoğurt, iz miktarda gluten içeren tahıllar',
+  'Gluten içermez.',
+  'Glutensiz.',
+  // Alerjen incelemesi M2: diğer olumsuzluk biçimleri.
+  'Glutensizdir.',
+  'Gluten içermeyen ürün.',
+  'Gluten içermediği beyan edilmiştir.',
+  'Gluten free.',
+]) {
+  const parsed = allergenInfoFromLabelStatement(declared, null);
+  assert.equal(parsed?.allergenInfo ?? null, null, `${declared} → present olmamalı`);
+  const facts = labelFacts({ ingredientsText: null, allergenStatementText: declared });
+  const { codes, banner } = page(facts, profile(['gluten_wheat']));
+  assert.equal(banner.status, 'unknown_or_unverified');
+  // Profilde alerjen varken motor "eksik" uyarısını PROFILE_ALLERGEN_INFO_MISSING olarak verir.
+  assert.ok(
+    codes.includes('MISSING_ALLERGEN_INFO') || codes.includes('PROFILE_ALLERGEN_INFO_MISSING'),
+    `${declared} → "eksik" uyarısı kalmalı`,
+  );
+  assert.ok(codes.includes('PROFILE_GLUTEN_ALLERGEN_MATCH'), `${declared} → metin yine taranmalı (temkinli)`);
+}
+
+// 13. Laktozsuz beyanı (2026-12-22): laktoz profiline ek bilgi notu; kırmızı eşleşme kalır
+// (alerjen incelemesi B2/M1 — düşürme gıda uzmanı teyidine bağlı); süt profili kırmızı kalır.
+{
+  const facts = labelFacts({
+    ingredientsText: 'Laktozsuz inek sütü, laktaz enzimi.',
+    allergenStatementText: 'Süt içerir.',
+    allergenInfo: recognized(['en:milk'], []),
+    missingFields: [],
+  });
+  const lactose = page(facts, profile(['lactose'])).codes;
+  assert.ok(lactose.includes('PROFILE_LACTOSE_FREE_CLAIM'), 'laktozsuz beyanı bilgi notu vermeli');
+  assert.ok(lactose.includes('PROFILE_LACTOSE_ALLERGEN_MATCH'), 'laktoz kırmızısı kalmalı');
+  assert.ok(page(facts, profile(['milk'])).codes.includes('PROFILE_MILK_ALLERGEN_MATCH'), 'süt alerjisi kırmızısı kalmalı');
+}
+
+console.log('LABEL_STATEMENT_ALLERGEN_FLEXIBLE_OK');
+
+// 14. Alerjen incelemesi B1: sözlükte olmayan / kısmi okunan beyanda bir alerjen sessizce düşmemeli.
+// Ya profil eşleşmesi çıkar ya da "beyan tam okunamadı" görünür ve "eksik" uyarısı kalır.
+{
+  const cases: [string, UserSensitivityProfile['allergens'][number]][] = [
+    ['Süt ve kabuklu deniz hayvanları içerir.', 'shellfish'],
+    ['Süt ve kabuklular içerir.', 'shellfish'],
+    ['Süt ve yumuşakçalar içerir.', 'shellfish'],
+    ['Süt ve fındığı içerir.', 'tree_nuts'],
+    ['Süt ve balığı içerir.', 'fish'],
+    ['Süt ve hamsi tozu içerir.', 'fish'],
+    ['Un, süt içerir.', 'gluten_wheat'],
+    ['Tahıl ve süt içerir.', 'gluten_wheat'],
+  ];
+  for (const [declared, key] of cases) {
+    const parsed = allergenInfoFromLabelStatement(declared, null);
+    const facts = labelFacts({
+      ingredientsText: null,
+      allergenStatementText: parsed?.statementText ?? declared,
+      allergenInfo: parsed?.allergenInfo ?? undefined,
+      missingFields: [],
+    });
+    const { codes, banner } = page(facts, profile([key]));
+    const matched = codes.some((code) => code.startsWith('PROFILE_') && code.endsWith('_ALLERGEN_MATCH'));
+    const visiblyPartial =
+      banner.statementPartial === true &&
+      (codes.includes('MISSING_ALLERGEN_INFO') || codes.includes('PROFILE_ALLERGEN_INFO_MISSING')) &&
+      getAllergenStatusLine(banner).text.includes('tam okunamadı');
+    assert.ok(matched || visiblyPartial, `${declared} (${key}) → eşleşme ya da görünür "tam okunamadı" olmalı`);
+  }
+}
+
+// 15. Kısmi beyan: liste gösterilir ama satır "tam okunamadı" der ve "eksik" uyarısı kalır.
+{
+  const parsed = allergenInfoFromLabelStatement('Süt içerir. Ayrıca acılı sos içindeki şalgam suyu bileşeni kaynaklı organik bulgur (gluten) içerir.', null);
+  assert.equal(parsed?.allergenInfo?.partial, true);
+  assert.deepEqual(parsed?.allergenInfo?.declaredAllergens, ['en:milk', 'en:gluten']);
+  const facts = labelFacts({ ingredientsText: null, allergenStatementText: parsed!.statementText, allergenInfo: parsed!.allergenInfo!, missingFields: [] });
+  const { codes, banner } = page(facts, profile(['gluten_wheat']));
+  assert.ok(codes.includes('PROFILE_GLUTEN_ALLERGEN_MATCH'));
+  assert.ok(codes.includes('PROFILE_ALLERGEN_INFO_MISSING') || codes.includes('MISSING_ALLERGEN_INFO'), 'kısmi beyanda "eksik" uyarısı kalmalı');
+  assert.equal(banner.status, 'declared_contains');
+  assert.ok(getAllergenStatusLine({ ...banner, criticalMatches: [] }).text.includes('tam okunamadı'));
+}
+
+// 16. Büyük harfli birleşik cümle de parçalara ayrılır (inceleme, düşük).
+{
+  const parsed = allergenInfoFromLabelStatement('SÜT İÇERİR, FINDIK İÇEREBİLİR.', null);
+  assert.deepEqual(parsed?.allergenInfo?.declaredAllergens, ['en:milk']);
+  assert.deepEqual(parsed?.allergenInfo?.traceAllergens, ['en:nuts']);
+}
+
+console.log('LABEL_STATEMENT_ALLERGEN_REVIEW_OK');

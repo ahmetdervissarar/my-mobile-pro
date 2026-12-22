@@ -24,20 +24,27 @@ export interface AllergenStatusLine {
 export function getAllergenStatusLine(data: AllergenBannerData): AllergenStatusLine {
   const hasConflict = data.criticalMatches.length > 0 || (data.displayInfo?.isConflict ?? false);
 
+  // Beyan tam okunamadıysa liste eksik olabilir: bunu satırda açıkça söyle (alerjen incelemesi B1).
+  const partialSuffix = data.statementPartial ? ' — beyan tam okunamadı, etiketi kontrol edin' : '';
+
   if (hasConflict) {
     const names = data.declaredList.length > 0 ? data.declaredList : data.traceList;
     return {
       tone: 'danger',
-      text: names.length > 0 ? `Profilinle çakışıyor: ${names.join(', ')}` : 'Profilinle çakışan alerjen uyarısı',
+      text: (names.length > 0 ? `Profilinle çakışıyor: ${names.join(', ')}` : 'Profilinle çakışan alerjen uyarısı') + partialSuffix,
     };
   }
 
   if (data.declaredList.length > 0) {
-    return { tone: 'neutral', text: `Beyanda: ${data.declaredList.join(', ')}` };
+    return data.statementPartial
+      ? { tone: 'caution', text: `Beyanda: ${data.declaredList.join(', ')}${partialSuffix}` }
+      : { tone: 'neutral', text: `Beyanda: ${data.declaredList.join(', ')}` };
   }
 
   if (data.traceList.length > 0) {
-    return { tone: 'neutral', text: `Eser miktarda içerebilir: ${data.traceList.join(', ')}` };
+    return data.statementPartial
+      ? { tone: 'caution', text: `Eser miktarda içerebilir: ${data.traceList.join(', ')}${partialSuffix}` }
+      : { tone: 'neutral', text: `Eser miktarda içerebilir: ${data.traceList.join(', ')}` };
   }
 
   if (data.status === 'not_listed_in_available_data') {

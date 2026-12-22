@@ -308,6 +308,13 @@ export interface ProductFactsAllergenInfo {
   declaredAllergens: string[];
   traceAllergens: string[];
   source: ProductFactsAllergenInfoSource;
+  /**
+   * Yalnız etiket beyanında (source 'label_statement'): beyanda listeye
+   * çevrilemeyen sözcük kaldı ("un", "vb. çeşitleri", bilinmeyen alerjen adı).
+   * Liste eksik olabilir; uygulama "beyan tam okunamadı" der ve "alerjen bilgisi
+   * eksik" uyarısını kaldırmaz (alerjen incelemesi B1, 2026-12-22).
+   */
+  partial?: true;
 }
 
 /** Kaynağı alan bazında izlenebilen alanlar (ADR-009 §4, §7a). Backend ile aynı. */

@@ -1209,4 +1209,136 @@ export const riskEngineScenarios: RiskEngineScenario[] = [
     expectedWarningCodes: ["PROFILE_MILK_ALLERGEN_MATCH", "MISSING_ALLERGEN_INFO"],
   },
 
+  // ── Senaryo 40 ───────────────────────────────────────────────────────────────
+  {
+    id: "scenario-40",
+    title: "Laktoz hassasiyeti + laktozsuz beyanı — kırmızı kalır, bilgi notu eklenir",
+    description:
+      "2026-12-22: etiket laktozsuz beyan ediyorsa ek bilgi notu; kırmızı eşleşme gıda uzmanı teyidine kadar kalır (alerjen incelemesi B2).",
+    input: {
+      name: "süt",
+      ingredients: "Laktozsuz inek sütü, laktaz enzimi",
+      allergenInfo: "Süt içerir.",
+      allergens: [],
+      additives: [],
+      novaGroup: null,
+      userProfile: {
+        allergens: ["lactose"],
+        chronicSensitivities: [],
+        healthPreferences: [],
+      },
+    },
+    expectedWarningCodes: ["PROFILE_LACTOSE_ALLERGEN_MATCH", "PROFILE_LACTOSE_FREE_CLAIM"],
+  },
+
+  // ── Senaryo 41 ───────────────────────────────────────────────────────────────
+  {
+    id: "scenario-41",
+    title: "Süt alerjisi + laktozsuz beyanı — süt uyarısı kalır",
+    description:
+      "Laktozsuz süt yine süttür: süt alerjisi kırmızı uyarısı değişmez.",
+    input: {
+      name: "süt",
+      ingredients: "Laktozsuz inek sütü, laktaz enzimi",
+      allergenInfo: "Süt içerir.",
+      allergens: [],
+      additives: [],
+      novaGroup: null,
+      userProfile: {
+        allergens: ["milk"],
+        chronicSensitivities: [],
+        healthPreferences: [],
+      },
+    },
+    expectedWarningCodes: ["PROFILE_MILK_ALLERGEN_MATCH"],
+  },
+
+  // ── Senaryo 42 ───────────────────────────────────────────────────────────────
+  {
+    id: "scenario-42",
+    title: "Laktoz hassasiyeti + çelişkili beyan — kırmızı kalır",
+    description:
+      "Metinde hem laktozsuz hem açık 'laktoz içerir' varsa temkinli yön: kırmızı çakışma.",
+    input: {
+      name: "süt",
+      ingredients: "Laktozsuz süt tozu, şeker",
+      allergenInfo: "Laktoz içerir.",
+      allergens: [],
+      additives: [],
+      novaGroup: null,
+      userProfile: {
+        allergens: ["lactose"],
+        chronicSensitivities: [],
+        healthPreferences: [],
+      },
+    },
+    expectedWarningCodes: ["PROFILE_LACTOSE_ALLERGEN_MATCH"],
+  },
+
+  // ── Senaryo 43 ───────────────────────────────────────────────────────────────
+  {
+    id: "scenario-43",
+    title: "Laktozsuz bileşen + başka süt bileşeni — not yok",
+    description:
+      "Alerjen incelemesi B2: 'laktozsuz' yalnız bir bileşeni niteliyorsa ürün düzeyinde beyan sayılmaz.",
+    input: {
+      name: "süt",
+      ingredients: "Laktozsuz tereyağ, süt tozu, şeker",
+      allergenInfo: "Süt içerir.",
+      allergens: [],
+      additives: [],
+      novaGroup: null,
+      userProfile: {
+        allergens: ["lactose"],
+        chronicSensitivities: [],
+        healthPreferences: [],
+      },
+    },
+    expectedWarningCodes: ["PROFILE_LACTOSE_ALLERGEN_MATCH"],
+  },
+
+  // ── Senaryo 44 ───────────────────────────────────────────────────────────────
+  {
+    id: "scenario-44",
+    title: "Laktozsuz ürünlerle aynı hat — not yok",
+    description:
+      "Alerjen incelemesi B2: çapraz bulaşma cümlesindeki 'laktozsuz' beyan değildir.",
+    input: {
+      name: "süt",
+      ingredients: "İnek sütü, kültür. Laktozsuz ürünlerle aynı hatta üretilmiştir",
+      allergenInfo: "Süt içerir.",
+      allergens: [],
+      additives: [],
+      novaGroup: null,
+      userProfile: {
+        allergens: ["lactose"],
+        chronicSensitivities: [],
+        healthPreferences: [],
+      },
+    },
+    expectedWarningCodes: ["PROFILE_LACTOSE_ALLERGEN_MATCH"],
+  },
+
+  // ── Senaryo 45 ───────────────────────────────────────────────────────────────
+  {
+    id: "scenario-45",
+    title: "Laktozsuz + beyanda laktoz — not yok",
+    description:
+      "Alerjen incelemesi B2: beyanda 'laktoz' geçiyorsa laktozsuz notu çıkmaz.",
+    input: {
+      name: "süt",
+      ingredients: "Laktozsuz süt, şeker",
+      allergenInfo: "Laktoz ve süt proteini içerir.",
+      allergens: [],
+      additives: [],
+      novaGroup: null,
+      userProfile: {
+        allergens: ["lactose"],
+        chronicSensitivities: [],
+        healthPreferences: [],
+      },
+    },
+    expectedWarningCodes: ["PROFILE_LACTOSE_ALLERGEN_MATCH"],
+  },
+
 ];

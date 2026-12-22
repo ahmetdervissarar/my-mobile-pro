@@ -382,7 +382,7 @@ export default function ProductResultScreen() {
   // arama/sepetle AYNI birleştirme çekirdeğini kullanır (getCatalogAllergenChipStatus'u
   // DOĞRUDAN ÇAĞIRMAZ — bkz. getAllergenBannerDataFromCatalog). Değilse (canlı OFF veya
   // OCR/beta çıkarım kaynaklı) eski, profil-farkında olmayan yola düşer.
-  const allergenBannerData = backendProductFacts?.catalogAllergenData
+  const allergenBannerBase = backendProductFacts?.catalogAllergenData
     ? getAllergenBannerDataFromCatalog({
         catalogAllergenData: backendProductFacts.catalogAllergenData,
         userProfile,
@@ -392,6 +392,11 @@ export default function ProductResultScreen() {
         productFacts: backendProductFacts,
         riskWarnings: riskResult.warnings,
       });
+  // Etiketteki beyanın kendisi ayrıntı panelinde aynen gösterilir (2026-12-22).
+  const allergenBannerData = {
+    ...allergenBannerBase,
+    statementText: backendProductFacts?.allergenStatementText?.trim() || null,
+  };
 
   // P2 invariant: skor bandı, profille çakışan alerjenin ÜSTÜNDE bir hüküm kelimesi göstermez.
   const isAllergenConflict =

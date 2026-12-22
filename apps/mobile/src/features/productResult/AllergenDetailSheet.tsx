@@ -123,6 +123,19 @@ export function AllergenDetailSheet({ visible, onClose, data, sourceText, observ
             </View>
           )}
 
+          {data.statementText ? (
+            <View style={{ gap: spacing.xs }}>
+              {/* Kaynak etiket, katalog ya da market kartı olabilir; kaynak satırı aşağıda (inceleme M3). */}
+              <Text style={{ fontSize: 12, fontWeight: '700', color: colors.muted }}>KAYNAKTAKİ ALERJEN BEYANI (AYNEN)</Text>
+              <Text style={{ fontSize: 14, color: colors.ink }}>{data.statementText}</Text>
+              {data.statementPartial ? (
+                <Text style={{ fontSize: 12.5, color: colors.caution }}>
+                  Bu beyanın bir kısmı listeye çevrilemedi; yukarıdaki liste eksik olabilir. Ambalajdaki beyanı kontrol edin.
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
+
           {sourceText || observedAtLabel ? (
             <View style={{ borderTopWidth: 1, borderTopColor: colors.line, paddingTop: spacing.sm, gap: 2 }}>
               {sourceText ? <Text style={{ fontSize: 12, color: colors.muted }}>{sourceText}</Text> : null}

@@ -10,8 +10,9 @@
  *
  * Alerjen (2026-12-21, proje sahibi onayı): onaylı kayıttaki alerjen ve
  * "içerebilir" beyanı labelAllergenStatement.ts ile okunur. Tek başına onaylı
- * kayıtta beyanın TAMAMI tanınırsa allergenInfo 'present' / 'label_statement'
- * olur; tanınmazsa ya da beyan yoksa 'unknown' kalır. Beyan metni her durumda
+ * kayıtta beyanda en az bir alerjen tanınırsa allergenInfo 'present' /
+ * 'label_statement' olur (2026-12-22 esnek okuma; anlamı bilinmeyen sözcük
+ * kalırsa 'partial'); olumsuzluk varsa ya da beyan yoksa 'unknown' kalır. Beyan metni her durumda
  * allergenStatementText ile alerjen kontrolüne gider. Birleştirmede tabandaki
  * alerjen alanları aynen korunur; beyan metni yalnız ek eşleşme için eklenir.
  *

@@ -8,25 +8,33 @@
  *
  * Kurallar (fail-closed, tahmin yok):
  *   - Yalnız sabit sözlük kullanılır; ürün adı, kategori veya içindekilerden
- *     çıkarım yapılmaz.
- *   - "içerebilir" geçen cümle iz, "içerir" geçen cümle beyandır. Bir cümlede
- *     ikisi birden, "içermez" ya da fiilsiz cümle varsa beyan TANINMAMIŞ sayılır.
- *   - Beyandaki her öğe sözlükte birebir bulunmazsa tanınmamış sayılır. Tanınmayan
- *     beyan dataStatus 'present' ÜRETMEZ (kısmi liste kullanıcıya eksik güven
- *     verebilirdi); metin yine de alerjen kontrolüne gider (statementText).
+ *     çıkarım yapılmaz. Alan, etiketin alerjen beyanı alanıdır.
+ *   - Proje sahibi kararı (2026-12-22): beyan esnek okunur. Sözlük öğesi sözcük
+ *     başında aranır, ek serbesttir ("sütü", "susam ürünleri"); fiilsiz listeler
+ *     ("Süt ve süt ürünleri", "Pastörize inek sütü", "Laktoz") "içerir" sayılır.
+ *     Tanınmayan sözcükler beyanı geçersiz kılmaz: kutu tanınanları listeler ve
+ *     beyanın kendisini aynen gösterir (mobil AllergenDetailSheet), metin de
+ *     alerjen kontrolüne gider (statementText). Ama anlamı bilinmeyen sözcük
+ *     kalırsa allergenInfo.partial işaretlenir: uygulama "beyan tam okunamadı"
+ *     der ve "alerjen bilgisi eksik" uyarısı kalır (alerjen incelemesi B1).
+ *   - "içerebilir", "eser / iz miktarda", "aynı tesiste…" geçen parça iz sayılır;
+ *     "X içerir, Y içerebilir" parçalara ayrılır.
+ *   - Olumsuzluk ("içermez", "bulunmaz", "glutensiz", "laktozsuz") varsa beyan
+ *     'present' ÜRETMEZ: kutu "doğrulanmadı" kalır, metin yine taranır.
  *   - Beyan yoksa sonuç null'dur: "belirtilmemiş", asla "alerjen yok" değil.
- *   - 'present' yalnız "içerir" alanı (allergenStatementText) tanındığında üretilir.
- *     Yalnız iz alanı okunmuşsa "içerir" alanının etikette olmadığı mı, okunmadığı
- *     mı bilinmez; kutu "Beyan edilen: yok" diyemez (alerjen incelemesi O2, 2026-12-22).
+ *   - 'present' yalnız "içerir" tarafında en az bir alerjen tanındığında üretilir.
+ *     Yalnız iz okunmuşsa "içerir" kısmının etikette olmadığı mı, okunmadığı mı
+ *     bilinmez; kutu "Beyan edilen: yok" diyemez (alerjen incelemesi O2, 2026-12-22).
  *   - Sözlükteki her öğe mobil risk motorunca da eşleşmelidir; mobil
- *     labelStatementAllergen.smoke.ts bunu bu dosyayı okuyarak denetler. "Laktoz"
- *     bilerek yoktur: süt alerjisi anahtarları laktozu kapsamaz.
+ *     labelStatementAllergen.smoke.ts bunu bu dosyayı okuyarak denetler.
+ *     "Laktoz" süt alerjenidir (TGK: süt ve süt ürünleri, laktoz dâhil).
  */
 import type { ProductFactsAllergenInfo } from './types.js';
 
 /** Beyandaki öğe (küçük harf, Türkçe) → OFF alerjen etiketi. */
 const STATEMENT_TERMS: Record<string, string> = {
   gluten: 'en:gluten',
+  glüten: 'en:gluten',
   'glutenli tahıllar': 'en:gluten',
   'gluten içeren tahıllar': 'en:gluten',
   buğday: 'en:gluten',
@@ -36,15 +44,24 @@ const STATEMENT_TERMS: Record<string, string> = {
   çavdar: 'en:gluten',
   yulaf: 'en:gluten',
   siyez: 'en:gluten',
+  bulgur: 'en:gluten',
+  irmik: 'en:gluten',
   kamut: 'en:gluten',
   spelt: 'en:gluten',
   süt: 'en:milk',
+  // Türkçe karakter kaybı ("Sut urunleri", OCR/market kartı): temkinli yönde süt sayılır.
+  sut: 'en:milk',
   'süt tozu': 'en:milk',
   'süt ürünleri': 'en:milk',
   'süt ürünü': 'en:milk',
   süttozu: 'en:milk',
   peynir: 'en:milk',
   'süt ve süt ürünleri': 'en:milk',
+  laktoz: 'en:milk',
+  tereyağ: 'en:milk',
+  yoğurt: 'en:milk',
+  kaymak: 'en:milk',
+  kefir: 'en:milk',
   'süt proteini': 'en:milk',
   'peynir altı suyu': 'en:milk',
   'peynir altı suyu tozu': 'en:milk',
@@ -54,6 +71,7 @@ const STATEMENT_TERMS: Record<string, string> = {
   susam: 'en:sesame-seeds',
   'susam tohumu': 'en:sesame-seeds',
   'susam ürünü': 'en:sesame-seeds',
+  tahin: 'en:sesame-seeds',
   soya: 'en:soybeans',
   'soya fasulyesi': 'en:soybeans',
   'soya ürünü': 'en:soybeans',
@@ -62,17 +80,26 @@ const STATEMENT_TERMS: Record<string, string> = {
   'yer fıstığı': 'en:peanuts',
   'yerfıstığı': 'en:peanuts',
   fındık: 'en:nuts',
+  // Ünsüz yumuşaması: "fındığı", "balığı" (alerjen incelemesi B1).
+  fındığ: 'en:nuts',
   ceviz: 'en:nuts',
   badem: 'en:nuts',
   kaju: 'en:nuts',
   'antep fıstığı': 'en:nuts',
+  'kaju fıstığı': 'en:nuts',
+  'makadamya fıstığı': 'en:nuts',
+  'brezilya fıstığı': 'en:nuts',
+  'pekan cevizi': 'en:nuts',
   'sert kabuklu meyve': 'en:nuts',
   'sert kabuklu meyveler': 'en:nuts',
   'kabuklu yemişler': 'en:nuts',
   balık: 'en:fish',
+  balığ: 'en:fish',
   'kabuklu deniz ürünleri': 'en:crustaceans',
+  'kabuklu deniz hayvanları': 'en:crustaceans',
+  kabuklular: 'en:crustaceans',
   karides: 'en:crustaceans',
-  yumuşakçalar: 'en:molluscs',
+  yumuşakça: 'en:molluscs',
   hardal: 'en:mustard',
   kereviz: 'en:celery',
   'acı bakla': 'en:lupin',
@@ -80,15 +107,13 @@ const STATEMENT_TERMS: Record<string, string> = {
   sülfit: 'en:sulphur-dioxide-and-sulphites',
   sülfitler: 'en:sulphur-dioxide-and-sulphites',
   'kükürt dioksit': 'en:sulphur-dioxide-and-sulphites',
+  kükürtdioksit: 'en:sulphur-dioxide-and-sulphites',
 };
-
-/** Cümle içinde anlamı değiştirmeyen sözcükler; öğe sayılmaz. */
-const FILLER = /\b(?:iz|eser|miktarda|miktar|da|de|diğer)\b/g;
 
 export interface LabelAllergenStatementResult {
   /** Alerjen kontrolüne giden beyan metni (beyan + iz, olduğu gibi). */
   statementText: string;
-  /** Yalnız beyanın tamamı tanındıysa ve en az bir öğe varsa doludur. */
+  /** Beyanda en az bir alerjen tanındıysa ve olumsuzluk yoksa doludur. */
   allergenInfo: ProductFactsAllergenInfo | null;
 }
 
@@ -96,33 +121,96 @@ function hasText(value: string | null | undefined): value is string {
   return typeof value === 'string' && value.trim().length > 0;
 }
 
-type Sentence = { kind: 'declared' | 'trace'; tags: string[] } | null;
+/** Sözlük öğeleri uzundan kısaya: "süt ve süt ürünleri" önce, "süt" sonra denenir. */
+const TERMS_LONGEST_FIRST = Object.keys(STATEMENT_TERMS).sort((a, b) => b.length - a.length);
 
-function parseSentence(sentence: string): Sentence {
-  const lower = sentence.toLocaleLowerCase('tr-TR').replace(/[.!]+$/g, '').trim();
-  if (!lower) return { kind: 'declared', tags: [] };
-  if (/içermez|bulunmaz|içermemektedir|bulunmamaktadır/.test(lower)) return null;
-  const trace = /içerebilir/.test(lower);
-  const declared = /içerir\b|içermektedir/.test(lower);
-  if (trace === declared) return null; // fiil yok ya da ikisi birden: ayrım kesin değil
-  const body = lower
-    // "Buğday(Gluten)" → iki öğe; "süt & soya" → "ve" (2026-12-22).
-    .replace(/[()]/g, ',')
-    .replace(/&/g, ' ve ')
-    .replace(/içerebilir|içermektedir|içerir/g, ' ')
-    .replace(FILLER, ' ');
-  const items = body
-    .split(/,|\bve\b|\bveya\b|\bile\b/)
-    .map((item) => item.replace(/\s+/g, ' ').trim())
-    .filter(Boolean);
-  if (items.length === 0) return null;
-  const tags: string[] = [];
-  for (const item of items) {
-    const tag = STATEMENT_TERMS[item];
-    if (!tag) return null;
-    tags.push(tag);
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Öğe sözcük başında aranır, ek serbesttir: "sütü", "susamlı", "susam ürünleri",
+ * "Buğday(Gluten)" hepsi yakalanır. Fazla yakalama temkinli yöndedir.
+ */
+const TERM_PATTERNS = TERMS_LONGEST_FIRST.map((term) => ({
+  tag: STATEMENT_TERMS[term]!,
+  pattern: new RegExp(`(?<!\\p{L})${escapeRegExp(term)}\\p{L}*`, 'gu'),
+}));
+
+/** "içermez", "bulunmaz", "glutensiz", "laktozsuz": olumsuzluk varsa beyan kesin değildir. */
+const NEGATION_VERBS = /içermez|içermemektedir|içermeyen|içermediği|içermemesi|bulunmaz|bulunmamaktadır|yoktur|\bfree\b/;
+const NEGATED_TERM = new RegExp(
+  `(?<!\\p{L})(?:${TERMS_LONGEST_FIRST.map(escapeRegExp).join('|')})\\p{L}*?(?:suz|süz|sız|siz)`,
+  'u',
+);
+
+/**
+ * Listeye çevrilmeyen ama anlamı değiştirmeyen sözcükler. Bunların dışında bir
+ * sözcük kalırsa beyan "kısmi" sayılır (allergenInfo.partial): "un", "vb.",
+ * "çeşitleri" ya da sözlükte olmayan bir alerjen adı listeyi eksik bırakabilir.
+ */
+const NEUTRAL_WORDS = new Set([
+  'içerir', 'içerebilir', 'içermektedir', 'içeren', 'eser', 'iz', 'miktarda', 'miktar', 've', 'veya', 'ile',
+  'da', 'de', 'ya', 'diğer', 'ayrıca', 'bu', 'ürün', 'ürünü', 'ürünler', 'ürünleri', 'ürünüdür', 'tozu', 'toz',
+  'proteini', 'protein', 'pastörize', 'inek', 'keçi', 'koyun', 'manda', 'çiğ', 'tam', 'yarım', 'yağlı', 'taze',
+  // "tahıl" bilerek yok: glutenli mi belirsiz ("gluten içeren tahıllar" sözlükte bütün öğedir).
+  'organik', 'tohumu', 'tohumları', 'türevleri', 'türevi', 'olarak', 'kaynaklı',
+  'aynı', 'tesiste', 'tesislerde', 'hatta', 'hatlarında', 'üretim', 'üretilmektedir', 'üretildiği',
+  'işlenmektedir', 'işlendiği', 'işleyen', 'alerjen', 'alerjenler', 'uyarısı', 'bilgisi',
+  'az', 'dahil', 'dâhil', 'unu', 'ürünlerini', 'imal', 'edilmiştir', 'için', 'urunleri', 'urunu',
+]);
+
+function hasUnexplainedWords(lower: string): boolean {
+  let rest = lower;
+  for (const { pattern } of TERM_PATTERNS) {
+    pattern.lastIndex = 0;
+    rest = rest.replace(pattern, (match: string) => ' '.repeat(match.length));
   }
-  return { kind: trace ? 'trace' : 'declared', tags };
+  // Öğe ekiyle birlikte silinir ("sütü", "susamlı" bütün olarak; bkz. TERM_PATTERNS).
+  // İki harfli sözcükler de sayılır: tek başına "un" türü belirsizdir (kısmi).
+  const words = rest.split(/[^\p{L}]+/u).filter((word) => word.length >= 2);
+  return words.some((word) => !NEUTRAL_WORDS.has(word));
+}
+
+/** İz / çapraz bulaşma cümlesi. */
+const TRACE_WORDS =
+  /içerebilir|içermektedir olabilir|eser miktar|iz miktar|bulaşabilir|bulunabilir|aynı (?:tesiste|hatta|üretim)|tesiste (?:üretil|işlen)|hatlarında (?:üretil|işlen)/;
+
+type Piece = { kind: 'declared' | 'trace'; tags: string[]; negated: boolean; partial: boolean };
+
+/** Tanınan alerjenler, beyandaki ilk geçiş sırasıyla. */
+function findTags(lower: string): string[] {
+  // Eşleşen yer aynı uzunlukta boşlukla silinir: uzun öğe ("süt ve süt ürünleri")
+  // kısa öğeye ("süt") ikinci kez sayılmaz, konumlar da kaymaz.
+  let rest = lower;
+  const found: { tag: string; at: number }[] = [];
+  for (const { tag, pattern } of TERM_PATTERNS) {
+    pattern.lastIndex = 0;
+    rest = rest.replace(pattern, (match: string, offset: number) => {
+      found.push({ tag, at: offset });
+      return ' '.repeat(match.length);
+    });
+  }
+  found.sort((a, b) => a.at - b.at);
+  return [...new Set(found.map((f) => f.tag))];
+}
+
+function parsePiece(piece: string, field: 'declared' | 'trace'): Piece {
+  const lower = piece.toLocaleLowerCase('tr-TR');
+  const negated = NEGATION_VERBS.test(lower) || NEGATED_TERM.test(lower);
+  const kind = TRACE_WORDS.test(lower) ? 'trace' : field;
+  return { kind, tags: negated ? [] : findTags(lower), negated, partial: hasUnexplainedWords(lower) };
+}
+
+/** Cümlelere ve "X içerir, Y içerebilir" gibi birleşik cümlelerin parçalarına ayırır. */
+function splitPieces(text: string): string[] {
+  return text
+    .toLocaleLowerCase('tr-TR') // "SÜT İÇERİR, FINDIK İÇEREBİLİR" de bölünsün (inceleme, düşük)
+    // Nokta sonrası boşluk unutulmuş olabilir ("içerir.Eser miktarda…", 2026-12-22).
+    .split(/(?<=[.!;])\s*(?=\p{L})/u)
+    .flatMap((sentence) => sentence.split(/(?<=içerir|içermektedir)(?!\p{L})[\s,;]*/u))
+    .map((piece) => piece.trim())
+    .filter(Boolean);
 }
 
 /**
@@ -140,28 +228,32 @@ export function allergenInfoFromLabelStatement(
 
   const declared = new Set<string>();
   const traces = new Set<string>();
-  let recognized = true;
+  let negated = false;
+  let partial = false;
   const fields: [string | null | undefined, 'declared' | 'trace'][] = [
     [allergenStatementText, 'declared'],
     [traceStatementText, 'trace'],
   ];
-  for (const [text, expected] of fields) {
+  for (const [text, field] of fields) {
     if (!hasText(text)) continue;
-    // Nokta sonrası boşluk unutulmuş olabilir ("içerir.Eser miktarda…", 2026-12-22).
-    for (const sentence of text.split(/(?<=[.!])\s*(?=\p{L})/u)) {
-      const parsed = parseSentence(sentence);
-      if (!parsed || parsed.kind !== expected) {
-        recognized = false;
-        continue;
-      }
+    for (const piece of splitPieces(text)) {
+      const parsed = parsePiece(piece, field);
+      if (parsed.negated) negated = true;
+      if (parsed.partial) partial = true;
       for (const tag of parsed.tags) (parsed.kind === 'declared' ? declared : traces).add(tag);
     }
   }
   for (const tag of declared) traces.delete(tag);
 
   const allergenInfo: ProductFactsAllergenInfo | null =
-    recognized && hasText(allergenStatementText) && declared.size > 0
-      ? { dataStatus: 'present', declaredAllergens: [...declared], traceAllergens: [...traces], source: 'label_statement' }
+    !negated && declared.size > 0
+      ? {
+          dataStatus: 'present',
+          declaredAllergens: [...declared],
+          traceAllergens: [...traces],
+          source: 'label_statement',
+          ...(partial ? { partial: true as const } : {}),
+        }
       : null;
   return { statementText, allergenInfo };
 }
