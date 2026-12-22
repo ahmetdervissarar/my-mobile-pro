@@ -33,3 +33,8 @@ export function getIntakePhotosDir(): string {
 export function getIntakeCollectionNeedsFilePath(): string {
   return resolve(getIntakeDataDir(), 'toplama-ihtiyac.json');
 }
+
+/** Doğrulanmamış barkod → ürün adı listesi (yalnız gösterim; bkz. barcodeNames.ts). */
+export function getIntakeBarcodeNamesFilePath(): string {
+  return resolve(getIntakeDataDir(), 'barkod-adlari.json');
+}

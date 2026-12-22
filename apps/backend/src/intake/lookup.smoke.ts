@@ -21,6 +21,8 @@ import {
 import type { LabelFields, LabelRead } from '../labelStore/types.js';
 import type { OffImportRecord } from '../tools/offTurkey/normalize.js';
 
+import { __resetUnverifiedBarcodeNamesCacheForTesting } from './barcodeNames.js';
+
 import { createSubmission, markSlotReceived, __resetIntakeDbForTesting } from './db.js';
 import { evaluateBarcodeLookup } from './lookup.js';
 
@@ -370,6 +372,52 @@ rmSync(fixtureDir, { recursive: true, force: true });
   markSlotReceived(other.id, 'front');
   writeFileSync(needsPath, JSON.stringify({ products: { '8690504000129': { status: 'teyit', neededSlots: ['ingredients'] } } }));
   assert.equal(evaluateBarcodeLookup('8690504000129', 'MRS-01', { collectionNeedsFilePath: needsPath }).status, 'duplicate');
+  rmSync(dir, { recursive: true, force: true });
+}
+
+// Doğrulanmamış barkod–ad listesi (2026-12-22): yalnız katalogda/onaylı kayıtta ad yoksa
+// gösterilir, nameUnverified işaretlenir; fotoğraf kararı değişmez.
+{
+  const dir = mkdtempSync(join(tmpdir(), 'rafskoru-names-'));
+  const namesPath = join(dir, 'barkod-adlari.json');
+  const emptyNeeds = join(dir, 'yok.json');
+  const LISTED_GTIN = '8690504000501';
+  const UNLISTED_GTIN = '8690504000518';
+  writeFileSync(
+    namesPath,
+    JSON.stringify({
+      products: {
+        [LISTED_GTIN]: { name: 'Listeden Ürün 500 g', brand: 'Liste Marka' },
+        [COMPLETE_GTIN]: { name: 'Yanlış Ad', brand: 'Yanlış Marka' },
+        '123': { name: 'geçersiz barkod' },
+        [UNLISTED_GTIN.replace(/8$/, '9')]: { name: '   ' },
+      },
+    }),
+  );
+  __resetUnverifiedBarcodeNamesCacheForTesting();
+  const opts = { collectionNeedsFilePath: emptyNeeds, barcodeNamesFilePath: namesPath };
+
+  const listed = evaluateBarcodeLookup(LISTED_GTIN, 'MRS-01', opts);
+  assert.equal(listed.status, 'new');
+  assert.deepEqual(listed.neededSlots, ['front', 'ingredients', 'nutrition'], 'ad listesi fotoğraf isteğini değiştirmemeli');
+  assert.equal(listed.productName, 'Listeden Ürün 500 g');
+  assert.equal(listed.brand, 'Liste Marka');
+  assert.equal(listed.nameUnverified, true);
+
+  const catalogFirst = evaluateBarcodeLookup(COMPLETE_GTIN, 'MRS-01', opts);
+  assert.notEqual(catalogFirst.productName, 'Yanlış Ad', 'katalog adı listeden önce gelmeli');
+  assert.equal(catalogFirst.nameUnverified, undefined);
+
+  const unlisted = evaluateBarcodeLookup(UNLISTED_GTIN, 'MRS-01', opts);
+  assert.equal(unlisted.productName, null);
+  assert.equal(unlisted.nameUnverified, undefined);
+
+  writeFileSync(namesPath, '{bozuk');
+  const broken = evaluateBarcodeLookup(LISTED_GTIN, 'MRS-01', opts);
+  assert.equal(broken.productName, null, 'bozuk dosyada ad uydurulmamalı');
+  assert.equal(broken.status, 'new');
+
+  __resetUnverifiedBarcodeNamesCacheForTesting();
   rmSync(dir, { recursive: true, force: true });
 }
 

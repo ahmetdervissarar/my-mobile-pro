@@ -1106,7 +1106,10 @@ Yine de bu fotoğraf kullanılsın mı?`,
     if (name || brand) {
       nameEl.textContent = [brand, name].filter(Boolean).join(' — ');
       nameEl.classList.remove('unknown');
-      el('productCardHint').textContent = 'Elindeki ürün bu değilse barkod yanlış okunmuş ya da yazılmış olabilir.';
+      // Ad katalogdan değil, veri paketlerindeki doğrulanmamış listeden geliyorsa açıkça söylenir.
+      el('productCardHint').textContent = currentLookup.nameUnverified
+        ? 'Bu ad doğrulanmamış bir listeden geliyor. Elindeki ürün bu değilse barkodu paketteki numarayla karşılaştır.'
+        : 'Elindeki ürün bu değilse barkod yanlış okunmuş ya da yazılmış olabilir.';
     } else {
       nameEl.textContent = 'Ürün adı bilinmiyor (sistemde yok)';
       nameEl.classList.add('unknown');

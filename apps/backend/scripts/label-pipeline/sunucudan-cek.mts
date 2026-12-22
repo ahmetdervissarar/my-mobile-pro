@@ -9,7 +9,7 @@
 //   npx tsx scripts/label-pipeline/sunucudan-cek.mts            # kayıtlar + yeni fotoğraflar
 //   npx tsx scripts/label-pipeline/sunucudan-cek.mts --kuru     # yalnız ne ineceğini gösterir
 //   npx tsx scripts/label-pipeline/sunucudan-cek.mts --ihtiyac-gonder
-//       # data/intake/toplama-ihtiyac.json dosyasını sunucuya gönderir (parti oturumundan sonra)
+//       # data/intake/toplama-ihtiyac.json dosyasını (varsa barkod-adlari.json'ı da) sunucuya gönderir
 // Seçenekler: --sunucu=root@IP (varsayılan aşağıda), --anahtar=<özel anahtar yolu>
 //
 // Sonraki adım: npx tsx scripts/label-pipeline/gonullu-parti.mts --kaynak=sunucu
@@ -107,6 +107,7 @@ if (sendNeeds) {
   }
   if (dry) {
     console.log(`Kuru çalıştırma: ${count} ürünlük ihtiyaç listesi gönderilecekti.`);
+    if (existsSync(join(b, 'data', 'intake', 'barkod-adlari.json'))) console.log('Kuru çalıştırma: barkod–ad listesi de gönderilecekti.');
     process.exit(0);
   }
   upload(src, `${REMOTE}/toplama-ihtiyac.json.incoming`);
@@ -123,6 +124,25 @@ sha256sum toplama-ihtiyac.json | cut -c1-16
     process.exit(1);
   }
   console.log(`HAZIR: ihtiyaç listesi sunucuda (${count} ürün, özet ${out}). Gönüllü aracı yeni listeyi hemen kullanır.`);
+
+  // Doğrulanmamış barkod–ad listesi (barkod-adlari.mts); yoksa atlanır.
+  const namesSrc = join(b, 'data', 'intake', 'barkod-adlari.json');
+  if (existsSync(namesSrc)) {
+    const namesCount = Object.keys(JSON.parse(readFileSync(namesSrc, 'utf8')).products ?? {}).length;
+    upload(namesSrc, `${REMOTE}/barkod-adlari.json.incoming`);
+    const namesOut = remote(`set -e
+cd '${REMOTE}'
+chown rafskoru:rafskoru barkod-adlari.json.incoming
+mv barkod-adlari.json.incoming barkod-adlari.json
+sha256sum barkod-adlari.json | cut -c1-16
+`).trim();
+    const namesLocal = createHash('sha256').update(readFileSync(namesSrc)).digest('hex').slice(0, 16);
+    if (namesOut !== namesLocal) {
+      console.error(`UYARI: sunucudaki ad listesinin özeti (${namesOut}) yerelle (${namesLocal}) aynı değil.`);
+      process.exit(1);
+    }
+    console.log(`HAZIR: barkod–ad listesi sunucuda (${namesCount} barkod, özet ${namesOut}).`);
+  }
   process.exit(0);
 }
 

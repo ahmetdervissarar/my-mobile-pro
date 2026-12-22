@@ -14,8 +14,9 @@ import { getCurrentVerified, isLabelStoreDbReady } from '../labelStore/db.js';
 import type { VerifiedLabelProduct } from '../labelStore/types.js';
 import { isValidGtin } from '../tools/offTurkey/normalize.js';
 
+import { findUnverifiedBarcodeName } from './barcodeNames.js';
 import { findCollectionNeed } from './collectionNeeds.js';
-import { getIntakeCollectionNeedsFilePath } from './config.js';
+import { getIntakeBarcodeNamesFilePath, getIntakeCollectionNeedsFilePath } from './config.js';
 import { abandonSubmission, findSubmissionByBarcode, INTAKE_REOPEN_AFTER_MS } from './db.js';
 
 export type IntakePhotoSlot = 'front' | 'ingredients' | 'nutrition';
@@ -37,6 +38,12 @@ export interface IntakeLookupResult {
    * karar bu alana dayanmaz.
    */
   brand?: string | null;
+  /**
+   * Ad ve marka katalogdan ya da onaylı kayıttan değil, proje sahibinin getirdiği
+   * veri paketlerinden geliyor (barcodeNames.ts): yalnız karşılaştırma içindir,
+   * doğrulanmamıştır. Katalog/onaylı kayıt adında alan hiç yoktur.
+   */
+  nameUnverified?: true;
   collectedAt?: string;
   volunteerCode?: string;
   /** Teyit listesinden gelen istekte 'teyit'; diğer durumlarda yok. */
@@ -48,6 +55,8 @@ export interface IntakeLookupResult {
 export interface EvaluateBarcodeLookupOptions {
   /** Yalnız testler için — production'da config.ts'in gerçek yolu kullanılır. */
   collectionNeedsFilePath?: string;
+  /** Yalnız testler için — production'da config.ts'in gerçek yolu kullanılır. */
+  barcodeNamesFilePath?: string;
 }
 
 /** catalog.ts'in CompletenessResult.missingFields'ından "besin tablosu fotoğrafı" ile giderilebilecek alanlar. */
@@ -83,6 +92,7 @@ export function evaluateBarcodeLookup(
   }
 
   const needsFilePath = options.collectionNeedsFilePath ?? getIntakeCollectionNeedsFilePath();
+  const namesFilePath = options.barcodeNamesFilePath ?? getIntakeBarcodeNamesFilePath();
   const existingSubmission = findSubmissionByBarcode(barcode);
   if (existingSubmission) {
     const isSubmissionComplete = existingSubmission.requestedSlots.every((slot) =>
@@ -106,7 +116,7 @@ export function evaluateBarcodeLookup(
       return {
         status: 'duplicate',
         neededSlots: [],
-        ...productIdentity(barcode),
+        ...productIdentity(barcode, namesFilePath),
         collectedAt: existingSubmission.createdAt,
         volunteerCode: existingSubmission.volunteerCode,
       };
@@ -128,19 +138,13 @@ export function evaluateBarcodeLookup(
   if (!verified) {
     const need = findCollectionNeed(needsFilePath, barcode);
     if (need?.status === 'onay_bekliyor') {
-      return {
-        status: 'pending_review',
-        neededSlots: [],
-        productName: catalogProduct?.name ?? null,
-        brand: catalogProduct?.brand ?? null,
-      };
+      return { status: 'pending_review', neededSlots: [], ...productIdentity(barcode, namesFilePath) };
     }
     if (need?.status === 'teyit') {
       return {
         status: 'missing_fields',
         neededSlots: need.neededSlots,
-        productName: catalogProduct?.name ?? null,
-        brand: catalogProduct?.brand ?? null,
+        ...productIdentity(barcode, namesFilePath),
         needReason: 'teyit',
         note: need.note,
       };
@@ -152,8 +156,7 @@ export function evaluateBarcodeLookup(
     return {
       status: neededSlots.length === 0 ? 'complete' : 'missing_fields',
       neededSlots,
-      productName: catalogProduct.name,
-      brand: catalogProduct.brand,
+      ...productIdentity(barcode, namesFilePath),
     };
   }
 
@@ -164,21 +167,30 @@ export function evaluateBarcodeLookup(
     return {
       status: neededSlots.length === 0 ? 'complete' : 'missing_fields',
       neededSlots,
-      productName: verified.fields.productName,
-      brand: verified.fields.brand,
+      ...productIdentity(barcode, namesFilePath),
     };
   }
 
-  return { status: 'new', neededSlots: ['front', 'ingredients', 'nutrition'], productName: null, brand: null };
+  return { status: 'new', neededSlots: ['front', 'ingredients', 'nutrition'], ...productIdentity(barcode, namesFilePath) };
 }
 
-/** Ürünün adı ve markası (katalog, yoksa onaylı kayıt); yalnız gösterim içindir. */
-function productIdentity(barcode: string): { productName: string | null; brand: string | null } {
+/**
+ * Ürünün adı ve markası: katalog, yoksa onaylı kayıt, yoksa doğrulanmamış barkod–ad
+ * listesi (nameUnverified). Yalnız gösterim içindir; hiçbir karar bu alanlara dayanmaz.
+ */
+function productIdentity(
+  barcode: string,
+  namesFilePath: string,
+): { productName: string | null; brand: string | null; nameUnverified?: true } {
   const catalogProduct = getCatalog().byId.get(barcode);
-  if (catalogProduct) return { productName: catalogProduct.name, brand: catalogProduct.brand };
+  if (catalogProduct?.name || catalogProduct?.brand) return { productName: catalogProduct.name, brand: catalogProduct.brand };
   const verified = currentVerifiedOrNull(barcode);
-  if (verified) return { productName: verified.fields.productName, brand: verified.fields.brand };
-  return { productName: null, brand: null };
+  if (verified?.fields.productName || verified?.fields.brand) {
+    return { productName: verified.fields.productName, brand: verified.fields.brand };
+  }
+  const listed = findUnverifiedBarcodeName(namesFilePath, barcode);
+  if (listed) return { productName: listed.name, brand: listed.brand, nameUnverified: true };
+  return { productName: catalogProduct?.name ?? null, brand: catalogProduct?.brand ?? null };
 }
 
 /** Güncel insan onaylı kayıt; depo hazır değilse veya okunamazsa null (lookup düşmez). */
