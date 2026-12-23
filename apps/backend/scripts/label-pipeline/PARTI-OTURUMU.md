@@ -41,7 +41,8 @@ Komutlar `apps/backend` klasöründen çalışır. `<B>` = açık parti klasör�
   sonra bir okumanın fazladan aldığı açıklama cümlesi ürünü bekletmez; araç bunları "Anlamı aynı
   fark" diye ayrı listeler (kural: `anlam-farki.mts`). Bu ürünler depoya iki okumayla girer, doğru
   yazımı onayda insan seçer. Alerjen/eser cümlesinin yalnız başındaki "Alerjen Uyarısı:" /
-  "Alerjen Bilgisi:" başlığı farklıysa ya da bir okumada yoksa da ürün beklemez (2026-12-22).
+  "Alerjen Bilgisi:" başlığı (ambalajda "Allerjen" yazılmışsa o da) farklıysa ya da bir okumada yoksa da
+  ürün beklemez; kesme işareti farkı ("Yağ'dan / Yağdan") da bekletmez (2026-12-22).
   Alerjen/eser cümlesinin kendisinin bir okumada olmaması, yeni alerjen getiren fark
   ve besin değeri farkı yine bekletir. Bu ürünleri `--ekle` ile elle bekletme.
 - Sonra `npm run -s label:import -- <B>/imports/*.json` (yalnız kalan, emin olunan ürünler).
