@@ -15,8 +15,11 @@
 // Alerjen ve eser cümlelerinde yalnız harf/noktalama farkı ve cümlenin başındaki "Alerjen Uyarısı:" /
 // "Alerjen Bilgisi:" başlığı farkı kabul edilir (proje sahibi kararı, 2026-12-22: iki başlık aynı şeyi
 // söyler; ambalajda "Allerjen" diye basılmış başlık da aynıdır). Başlıktan sonraki cümle birebir aynı
-// olmalıdır. Bir okumada boş, diğerinde
-// dolu alan hiçbir zaman "anlamı aynı" değildir. Besin değerleri bu modülün konusu değildir.
+// olmalıdır. Bir okumada boş, diğerinde dolu alan "anlamı aynı" değildir; tek istisna (proje sahibi
+// kararı, 2026-12-23): alerjen cümlesi alanındaki metin yalnız yazı biçimini anlatıyorsa ("Alerjenler
+// koyu yazılmıştır.") hangi alerjenin bulunduğunu söylemez, diğer okumada olmaması fark sayılmaz.
+// Metindeki her kelime FORMAT_ONLY_WORDS içinde olmalıdır; başka tek kelime (ör. alerjen adı) varsa
+// fark yine bekletir. Besin değerleri bu modülün konusu değildir.
 
 const ALLERGEN_STEMS = [
   'süt', 'laktoz', 'krema', 'kaymak', 'peynir', 'yoğurt', 'tereyağ', 'whey', 'kazein', 'kefir', 'ayran',
@@ -70,10 +73,27 @@ const sentences = (s: string) => s.split(/(?<=\.)(?!\d)\s*/).filter((x) => x.tri
 const ALLERGEN_HEADING = /^\s*all?erjen\s+(?:uyarısı|bilgisi)\s*:\s*/u;
 const withoutHeading = (s: string) => normalize(s.toLocaleLowerCase('tr').replace(ALLERGEN_HEADING, ''));
 
-export type Verdict = { same: boolean; kind?: 'harf-noktalama' | 'baslik' | 'yazim' | 'ek-cumle'; detail?: string };
+// Kapalı kelime listesi: yalnız alerjenlerin ambalajda NASIL yazıldığını anlatan cümleler.
+const FORMAT_ONLY_WORDS = new Set((
+  'alerjen alerjenler alerjendir allerjen allerjenler allerjendir ürünler maddeler bileşenler ' +
+  'koyu kalın italik bold punto renk renkle yazı yazılar ile ve olarak ifade edilen ' +
+  'yazılmıştır gösterilmiştir belirtilmiştir işaretlenmiştir'
+).split(' '));
+const FORMAT_WORD = /^(?:koyu|kalın|italik|bold)$/;
+function formatOnly(s: string): boolean {
+  const t = withoutHeading(s).split(' ').filter(Boolean);
+  return t.every((w) => FORMAT_ONLY_WORDS.has(w)) && t.some((w) => FORMAT_WORD.test(w)) && t.some((w) => /^all?erjen/.test(w));
+}
+
+export type Verdict = { same: boolean; kind?: 'harf-noktalama' | 'baslik' | 'bicim-cumlesi' | 'yazim' | 'ek-cumle'; detail?: string };
 
 export function sameMeaning(field: string, x: string | null | undefined, y: string | null | undefined): Verdict {
-  if (!x || !y) return { same: false };
+  if (!x || !y) {
+    const only = x || y;
+    return field === 'allergenStatementText' && only && formatOnly(only)
+      ? { same: true, kind: 'bicim-cumlesi', detail: `yalnız bir okumada: "${only.trim()}"` }
+      : { same: false };
+  }
   if (normalize(x) === normalize(y)) return { same: true, kind: 'harf-noktalama' };
   if (field !== 'ingredientsText') {
     const rest = withoutHeading(x);

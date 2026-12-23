@@ -15,6 +15,7 @@
 // Ad, marka veya net miktardaki yazım farkları tek başına şüphe sayılmaz (onayda görülür).
 // Metin alanlarında ANLAMI AYNI farklar da şüphe sayılmaz (proje sahibi kararı, 2026-12-21):
 // harf/noktalama farkı, alerjen/eser cümlesinin "Alerjen Uyarısı:/Bilgisi:" başlığı (2026-12-22),
+// yalnız yazı biçimini anlatan alerjen cümlesinin bir okumada olmaması (2026-12-23),
 // içindekilerde küçük yazım farkı, listeden sonra eklenmiş açıklama cümlesi.
 // Kural ve sınırları: anlam-farki.mts. Bunlar depoya girer; doğru yazımı onayda insan seçer.
 //

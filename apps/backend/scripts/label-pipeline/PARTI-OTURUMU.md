@@ -43,7 +43,9 @@ Komutlar `apps/backend` klasöründen çalışır. `<B>` = açık parti klasör�
   yazımı onayda insan seçer. Alerjen/eser cümlesinin yalnız başındaki "Alerjen Uyarısı:" /
   "Alerjen Bilgisi:" başlığı (ambalajda "Allerjen" yazılmışsa o da) farklıysa ya da bir okumada yoksa da
   ürün beklemez; kesme işareti farkı ("Yağ'dan / Yağdan") da bekletmez (2026-12-22).
-  Alerjen/eser cümlesinin kendisinin bir okumada olmaması, yeni alerjen getiren fark
+  Yalnız yazı biçimini anlatan "Alerjenler koyu yazılmıştır." türü cümlenin bir okumada olmaması da
+  bekletmez (2026-12-23); içinde alerjen adı ya da başka bir kelime geçiyorsa bekletir. Bunun dışında
+  alerjen/eser cümlesinin kendisinin bir okumada olmaması, yeni alerjen getiren fark
   ve besin değeri farkı yine bekletir. Bu ürünleri `--ekle` ile elle bekletme.
 - Sonra `npm run -s label:import -- <B>/imports/*.json` (yalnız kalan, emin olunan ürünler).
 
