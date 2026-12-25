@@ -126,7 +126,7 @@ __resetIntakeDbForTesting(':memory:');
 {
   const result = evaluateBarcodeLookup(MISSING_FIELDS_GTIN, 'MRS-01');
   assert.equal(result.status, 'missing_fields');
-  assert.deepEqual(result.neededSlots, ['ingredients', 'nutrition'], "'front' istenmemeli (imageUrl zaten var)");
+  assert.deepEqual(result.neededSlots, ['front', 'ingredients', 'nutrition'], 'bir yüz eksikse üçü birden istenmeli');
 }
 
 // ── Katalogda hiç yok → yeni ürün, 3 fotoğraf ────────────────────────────
@@ -270,13 +270,13 @@ rmSync(fixtureDir, { recursive: true, force: true });
     if (approve) approveCandidate(candidate.id, { approvedBy: 'proje-sahibi', productKind: null });
   };
 
-  // Katalogda eksik ürün: onaylı içindekiler var, besin tablosu yok → yalnız besin tablosu istenir.
+  // Katalogda eksik ürün: onaylı içindekiler var, besin tablosu yok → üç yüz birden istenir.
   approveWith(MISSING_FIELDS_GTIN, { ...emptyFields, ingredientsText: 'Süt, şeker.' });
   const partial = evaluateBarcodeLookup(MISSING_FIELDS_GTIN, 'MRS-01');
   assert.equal(partial.status, 'missing_fields');
-  assert.deepEqual(partial.neededSlots, ['nutrition']);
+  assert.deepEqual(partial.neededSlots, ['front', 'ingredients', 'nutrition']);
 
-  // Katalogda yok, onaylı kayıt tam ama ön yüz fotoğrafı yok → yalnız ön yüz istenir
+  // Katalogda yok, onaylı kayıt tam ama ön yüz fotoğrafı yok → üç yüz birden istenir
   // (ürün adı fotoğraf kanıtının yerine geçmez).
   const fullFields: LabelFields = {
     ...emptyFields,
@@ -287,7 +287,7 @@ rmSync(fixtureDir, { recursive: true, force: true });
   approveWith(VERIFIED_ONLY_GTIN, fullFields);
   const noFront = evaluateBarcodeLookup(VERIFIED_ONLY_GTIN, 'MRS-01');
   assert.equal(noFront.status, 'missing_fields');
-  assert.deepEqual(noFront.neededSlots, ['front']);
+  assert.deepEqual(noFront.neededSlots, ['front', 'ingredients', 'nutrition']);
   assert.equal(noFront.productName, 'Fıstık Ezmesi');
 
   // Ön yüz fotoğrafıyla onaylanmış yeni sürüm → fotoğraf istenmez.
@@ -349,12 +349,12 @@ rmSync(fixtureDir, { recursive: true, force: true });
   writeFileSync(needsPath, JSON.stringify({ products: { [RETAKE_GTIN]: { status: 'teyit', neededSlots: ['ingredients'], retakeAfter: before } } }));
   assert.equal(evaluateBarcodeLookup(RETAKE_GTIN, 'MRS-01', { collectionNeedsFilePath: needsPath }).status, 'duplicate');
 
-  // Yeniden çekim zamanı kayıttan SONRA → yalnız istenen yüz sorulur.
+  // Yeniden çekim zamanı kayıttan SONRA → ürün yeniden, üç yüzüyle istenir.
   const after = new Date(Date.now() + 60 * 1000).toISOString();
   writeFileSync(needsPath, JSON.stringify({ products: { [RETAKE_GTIN]: { status: 'teyit', neededSlots: ['ingredients'], retakeAfter: after, note: 'Liste kıvrımda kesik' } } }));
   const retake = evaluateBarcodeLookup(RETAKE_GTIN, 'MRS-01', { collectionNeedsFilePath: needsPath });
   assert.equal(retake.status, 'missing_fields');
-  assert.deepEqual(retake.neededSlots, ['ingredients'], 'yalnız yetmeyen yüz istenmeli');
+  assert.deepEqual(retake.neededSlots, ['front', 'ingredients', 'nutrition'], 'yeniden çekimde üç yüz birden istenmeli');
   assert.equal(retake.needReason, 'teyit');
 
   // retakeAfter yoksa eski davranış: tamamlanmış kayıt "zaten toplandı".

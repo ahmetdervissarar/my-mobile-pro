@@ -71,8 +71,9 @@ yazmana gerek yok — yalnızca market adı ve şehir yeterli.
 ## 3. Barkodu oku
 
 - "Barkodu çek"e bas, telefonunun kamerası açılır — barkodu net ve düz
-  bir açıdan çek. **Bu fotoğraf sunucuya yüklenmez**, yalnızca numarayı
-  okumak için kullanılır.
+  bir açıdan çek. Bu fotoğraf, barkodun hangi ürüne ait
+  olduğunu görebilmemiz için **ürün fotoğraflarıyla birlikte gönderilir**.
+- Barkodu elle yazdıysan sayfa barkodun fotoğrafını ayrıca ister.
 - Okunan numara ekranda büyük puntoyla gösterilir (ör. `8690 5650 1755 5`)
   — paketteki numarayla gözle karşılaştır, doğruysa "Evet"e bas. Yanlışsa
   "Tekrar çek"e bas.
@@ -90,14 +91,14 @@ yazmana gerek yok — yalnızca market adı ve şehir yeterli.
   ürüne geç.
 - **"Bu ürünün etiketi okundu, onay bekliyor"** → Fotoğraf gerekmiyor,
   bir sonraki ürüne geç.
-- **"Teyit gerekiyor — yalnızca …"** → Bu ürünün daha önceki fotoğrafı
-  okunamadı. Yalnızca ekranda yazan fotoğrafı çek ve altındaki notu oku
+- **"Yeniden çekim gerekiyor"** → Bu ürünün daha önceki fotoğrafı
+  okunamadı. Ekrandaki bütün fotoğrafları yeniden çek ve notu oku
   (ör. "Kapak bandı listeyi örtüyor" → bandı kaldırmadan, listenin
   tamamının göründüğü açıdan çek). İçindekiler isteniyorsa listenin
   başı, sonu ve altındaki alerjen / "içerebilir" cümlesi aynı karede
   görünsün.
-- **"Katalogda var ama eksik"** → Yalnızca ekranda istenen fotoğrafları
-  çek (ör. yalnızca içindekiler).
+- **"Katalogda var ama eksik"** → Yine 3 fotoğraf gerekiyor: ürün ancak
+  üçü birden olunca sisteme alınabiliyor.
 - **"Yeni ürün"** → 3 fotoğraf gerekiyor: **ön yüz**, **içindekiler**,
   **besin tablosu**.
 
@@ -195,8 +196,7 @@ sayfasındaki bağlantıda: `/intake/bilgilendirme.html`.
     isteklerinin geldiği **IP adresi** kısa süreli işlenir; sunucunun
     standart teknik günlüklerinde (log) bu tür ağ/cihaz izleri de
     kısa süreli oluşabilir.
-  - Çektiğin fotoğraflar sunucuda saklanır (barkod okuma için çekilen
-    fotoğraf HARİÇ — o hiç yüklenmez, bkz. "3. Barkodu oku").
+  - Çektiğin fotoğraflar, barkod fotoğrafı dahil, sunucuda saklanır.
   Bu bilgiler yalnızca koordinatör/yönetici panelinde görülür, üçüncü
   taraflarla paylaşılmaz.
 

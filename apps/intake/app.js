@@ -31,7 +31,7 @@
   const JPEG_QUALITY = 0.8;
   const SYNC_INTERVAL_MS = 15_000;
 
-  const SLOT_LABELS = { front: 'Ön yüz', ingredients: 'İçindekiler', nutrition: 'Besin tablosu' };
+  const SLOT_LABELS = { front: 'Ön yüz', ingredients: 'İçindekiler', nutrition: 'Besin tablosu', barcode: 'Barkod' };
 
   // ── DOM ────────────────────────────────────────────────────────────────
   const el = (id) => document.getElementById(id);
@@ -425,7 +425,7 @@ Yine de bu fotoğraf kullanılsın mı?`,
   // Canlı kamera akışı KULLANILMAZ — native kamera uygulaması tek bir
   // fotoğraf çeker, barkod o görüntü üzerinde okunur (bkz. görev onayı:
   // "kamera akışından değil, çekilmiş görüntüden"). Fotoğraf hiçbir zaman
-  // sunucuya yüklenmez, yalnız bu okuma için istemcide kullanılır.
+  // ürün fotoğraflarıyla birlikte 'barcode' olarak gönderilir (barkodun hangi ürüne ait olduğunun kanıtı).
   // Yalnız EAN-13/EAN-8 ile sınırlanır (görev onayı, madde 3) — yanlış
   // okuma riskini azaltır; .wasm boyutunu etkilemez (tüm formatlar zaten
   // derlenmiş haldedir, bu yalnız çalışma zamanı bir filtredir).
@@ -846,8 +846,8 @@ Yine de bu fotoğraf kullanılsın mı?`,
     }
   }
 
-  /** Son okunan barkodun fotoğrafı (yalnız bu telefonda; sunucuya YÜKLENMEZ). */
-  let barcodeCapture = null; // { previewUrl, takenAt, fromGallery }
+  /** Son okunan barkodun fotoğrafı; ürünle birlikte gönderilir. */
+  let barcodeCapture = null; // { blob, previewUrl, takenAt, fromGallery, fp }
 
   function setBarcodeCapture(value) {
     if (barcodeCapture?.previewUrl) URL.revokeObjectURL(barcodeCapture.previewUrl);
@@ -885,9 +885,11 @@ Yine de bu fotoğraf kullanılsın mı?`,
       const rawValue = result.value;
       if (!rawValue) throw new Error('not_detected');
 
+      const blob = await resizeImageFile(file);
       pendingBarcode = rawValue;
       setBarcodeCapture({
-        previewUrl: URL.createObjectURL(file),
+        blob,
+        previewUrl: URL.createObjectURL(blob),
         takenAt: photoTakenAt(file, fromGallery),
         fromGallery,
         fp: reuse.fp,
@@ -1058,14 +1060,13 @@ Yine de bu fotoğraf kullanılsın mı?`,
 
     // Ürün adı ve markası yukarıdaki ürün kartında gösterilir; burada tekrar edilmez.
     if (currentLookup.needReason === 'teyit') {
-      const slotNames = currentLookup.neededSlots.map((slot) => SLOT_LABELS[slot] || slot).join(', ');
       const note = currentLookup.note ? ` Not: ${currentLookup.note}` : '';
-      statusEl.textContent = `Teyit gerekiyor — yalnızca ${slotNames}.${note}`;
+      statusEl.textContent = `Yeniden çekim gerekiyor — ${currentLookup.neededSlots.length} fotoğraf çek.${note}`;
     } else {
       statusEl.textContent =
         currentLookup.status === 'new'
           ? 'Yeni ürün — 3 fotoğraf gerekiyor.'
-          : 'Katalogda var ama eksik — yalnızca eksik olanlar isteniyor.';
+          : `Katalogda var ama eksik — ${currentLookup.neededSlots.length} fotoğraf gerekiyor.`;
     }
 
     captureForm.hidden = false;
@@ -1087,7 +1088,8 @@ Yine de bu fotoğraf kullanılsın mı?`,
     // gönüllü numarayı paketle karşılaştırdığını işaretler.
     el('barcodeCheckAck').checked = false;
     el('barcodeCheckRow').hidden = hasKnownIdentity();
-    renderSlots(currentLookup.neededSlots);
+    // Barkod elle yazıldıysa okunmuş bir barkod fotoğrafı yoktur: ayrıca istenir.
+    renderSlots(barcodeCapture ? currentLookup.neededSlots : ['barcode', ...currentLookup.neededSlots]);
     updateTimeWarning();
     updateSubmitButtonState();
   }
@@ -1133,7 +1135,7 @@ Yine de bu fotoğraf kullanılsın mı?`,
 
   /** Bu ürün için seçilmiş bütün fotoğraf yuvaları: istenen bölümler + onların devam parçaları, sırayla. */
   function capturedSlotsInOrder() {
-    const order = [];
+    const order = ['barcode']; // yalnız barkod elle yazıldıysa doludur
     for (const slot of currentLookup?.neededSlots || []) {
       order.push(slot);
       for (const extra of CONTINUATION_SLOTS[slot] || []) order.push(extra);
@@ -1222,6 +1224,12 @@ Yine de bu fotoğraf kullanılsın mı?`,
     }
   }
 
+  /** 12 haneli UPC-A ile başına 0 eklenmiş 13 haneli yazımı aynı barkoddur. */
+  function sameBarcodeNumber(a, b) {
+    const norm = (v) => String(v).replace(/\D/g, '').replace(/^0+/, '');
+    return norm(a) === norm(b);
+  }
+
   function buildSlotCard(slot, { removable = false, onRemove = null } = {}) {
     const card = document.createElement('div');
     card.className = 'slot-card';
@@ -1286,6 +1294,20 @@ Yine de bu fotoğraf kullanılsın mı?`,
       }
 
       try {
+        if (slot === 'barcode') {
+          // Elle yazılan numara fotoğraftakiyle çelişiyorsa gönderilmez; okunamıyorsa fotoğraf yine alınır.
+          const { value } = await detectBarcodeFromFile(file);
+          if (value && !sameBarcodeNumber(value, currentLookup.barcode)) {
+            if (capturedPhotos.barcode?.previewUrl) URL.revokeObjectURL(capturedPhotos.barcode.previewUrl);
+            delete capturedPhotos.barcode;
+            card.querySelector('img.slot-preview')?.remove();
+            statusBadge.textContent = `farklı barkod: ${value}`;
+            statusBadge.className = 'slot-status error';
+            updateTimeWarning();
+            updateSubmitButtonState();
+            return;
+          }
+        }
         const blob = await resizeImageFile(file);
         if (capturedPhotos[slot]?.previewUrl) URL.revokeObjectURL(capturedPhotos[slot].previewUrl);
         const warnings = await assessPhotoQuality(blob);
@@ -1414,7 +1436,8 @@ Yine de bu fotoğraf kullanılsın mı?`,
   }
 
   function updateSubmitButtonState() {
-    const allCaptured = currentLookup.neededSlots.every((slot) => capturedPhotos[slot]);
+    const allCaptured =
+      currentLookup.neededSlots.every((slot) => capturedPhotos[slot]) && Boolean(barcodeCapture || capturedPhotos.barcode);
     const timeOk = el('timeWarning').hidden || el('timeWarningAck').checked;
     const barcodeOk = el('barcodeCheckRow').hidden || el('barcodeCheckAck').checked;
     // Uyarılı her fotoğraf için "kontrol ettim"; içindekiler/besin tablosu için "tamamı görünüyor".
@@ -1444,6 +1467,11 @@ Yine de bu fotoğraf kullanılsın mı?`,
     for (const slot of ordered) photos[slot] = capturedPhotos[slot].blob;
     // Devam parçaları (ingredients_2 vb.) isteğe bağlıdır; istenen bölümlerden sonra gönderilir.
     const extraSlots = ordered.filter((slot) => !currentLookup.neededSlots.includes(slot));
+    // Okunmuş barkodun fotoğrafı da gider: ürün fotoğraflarında barkod çoğu zaman görünmüyor.
+    if (barcodeCapture?.blob && !photos.barcode) {
+      photos.barcode = barcodeCapture.blob;
+      extraSlots.push('barcode');
+    }
     const photoWarnings = {};
     for (const slot of ordered) if (capturedPhotos[slot].warnings?.length) photoWarnings[slot] = capturedPhotos[slot].warnings;
 

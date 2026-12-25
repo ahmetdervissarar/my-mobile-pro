@@ -386,9 +386,8 @@ async function withServer<T>(app: express.Express, run: (baseUrl: string) => Pro
     });
     assert.equal(notFound.status, 404);
 
-    // İstenmeyen bir slota yükleme → 400 slot_not_requested. Bu ürünün
-    // yalnızca 'ingredients' eksik (front/nutrition katalogda zaten tam) —
-    // 'front' slotu hiç istenmedi.
+    // Katalogda yalnızca 'ingredients' eksik olsa da üç yüz birden istenir (2026-12-23).
+    // İstenmeyen slotun reddi (slot_not_requested) aşağıda devam parçalarıyla sınanır.
     const missingIngredientsSubmission = await fetch(`${baseUrl}/api/intake/submissions`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeaders },
@@ -399,14 +398,7 @@ async function withServer<T>(app: express.Express, run: (baseUrl: string) => Pro
       submissionId: string;
       requestedSlots: string[];
     };
-    assert.deepEqual(missingIngredientsBody.requestedSlots, ['ingredients']);
-
-    const unrequestedSlot = await fetch(
-      `${baseUrl}/api/intake/submissions/${missingIngredientsBody.submissionId}/photos/front`,
-      { method: 'PUT', headers: { 'Content-Type': 'image/jpeg', ...authHeaders }, body: REAL_JPEG },
-    );
-    assert.equal(unrequestedSlot.status, 400);
-    assert.equal(((await unrequestedSlot.json()) as { error: string }).error, 'slot_not_requested');
+    assert.deepEqual(missingIngredientsBody.requestedSlots, ['front', 'ingredients', 'nutrition']);
 
     // Geçersiz slot adı → 400.
     const invalidSlot = await fetch(`${baseUrl}/api/intake/submissions/${submissionId}/photos/yan-taraf`, {
@@ -801,6 +793,13 @@ async function withServer<T>(app: express.Express, run: (baseUrl: string) => Pro
     const extraNotRequested = await putPhoto('nutrition_2');
     assert.equal(extraNotRequested.status, 400, 'istenmeyen bölümün devam parçası reddedilmeli');
     assert.equal((await extraNotRequested.json()).error, 'slot_not_requested');
+    assert.equal((await putPhoto('nutrition')).status, 400, 'istenmeyen yüz reddedilmeli');
+    // Barkod fotoğrafı istenen yüzlerden biri değildir ama her kayıtta kabul edilir; panelden açılır.
+    const barcodeOk = await putPhoto('barcode');
+    assert.equal(barcodeOk.status, 200, 'barkod fotoğrafı kabul edilmeli');
+    assert.ok(((await barcodeOk.json()) as { receivedSlots: string[] }).receivedSlots.includes('barcode'));
+    const barcodePhoto = await fetch(`${baseUrl}/api/intake/admin/photos/${mine.id}-barcode.jpg`, { headers: { [ADMIN_KEY_HEADER]: 'super-secret-admin' } });
+    assert.equal(barcodePhoto.status, 200, 'barkod fotoğrafı yönetici panelinde açılmalı');
     // Ön test uyarısı: yalnız bilinen adlar kaydedilir; panel kırılımında "uyarılı" sayılır.
     const warned = await fetch(`${baseUrl}/api/intake/submissions/${mine.id}/photos/front?uyari=bulanik,uydurma,parlama`, {
       method: 'PUT',
@@ -826,7 +825,7 @@ async function withServer<T>(app: express.Express, run: (baseUrl: string) => Pro
     const statsAfterBody = (await statsAfter.json()) as { stats: { volunteerBreakdown: { code: string; warned: number }[] } };
     assert.equal(statsAfterBody.stats.volunteerBreakdown.find((row) => row.code === created.code)!.warned, 0);
 
-    for (const bad of ['front_2', 'ingredients_4', 'ingredients_', '__proto__']) {
+    for (const bad of ['front_2', 'barcode_2', 'ingredients_4', 'ingredients_', '__proto__']) {
       const response = await putPhoto(bad);
       assert.equal(response.status, 400, `${bad} geçersiz slot olmalı`);
     }

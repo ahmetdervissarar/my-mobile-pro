@@ -69,6 +69,17 @@ const NUTRITION_MISSING_FIELDS = new Set([
   'nutrition.salt',
 ]);
 
+const ALL_SLOTS: readonly IntakePhotoSlot[] = ['front', 'ingredients', 'nutrition'];
+
+/**
+ * Bir yüz bile gerekiyorsa üçü birden istenir (proje sahibi kararı 2026-12-23): ürün ancak
+ * aynı çekimde ön yüz, içindekiler ve besin tablosu varsa depoya alınabiliyor. Yalnız
+ * eksik yüzü istemek kullanılamayan kayıt üretiyordu (18 üründen 0'ı alınabildi).
+ */
+function allSlotsIfAnyNeeded(slots: IntakePhotoSlot[]): IntakePhotoSlot[] {
+  return slots.length === 0 ? [] : [...ALL_SLOTS];
+}
+
 function neededSlotsFromMissingFields(missingFields: string[]): IntakePhotoSlot[] {
   const slots: IntakePhotoSlot[] = [];
   if (missingFields.includes('image')) slots.push('front');
@@ -143,7 +154,7 @@ export function evaluateBarcodeLookup(
     if (need?.status === 'teyit') {
       return {
         status: 'missing_fields',
-        neededSlots: need.neededSlots,
+        neededSlots: allSlotsIfAnyNeeded(need.neededSlots),
         ...productIdentity(barcode, namesFilePath),
         needReason: 'teyit',
         note: need.note,
@@ -152,7 +163,9 @@ export function evaluateBarcodeLookup(
   }
 
   if (catalogProduct) {
-    const neededSlots = withoutSlotsCoveredByVerified(neededSlotsFromMissingFields(catalogProduct.missingFields), verified);
+    const neededSlots = allSlotsIfAnyNeeded(
+      withoutSlotsCoveredByVerified(neededSlotsFromMissingFields(catalogProduct.missingFields), verified),
+    );
     return {
       status: neededSlots.length === 0 ? 'complete' : 'missing_fields',
       neededSlots,
@@ -161,9 +174,9 @@ export function evaluateBarcodeLookup(
   }
 
   // OFF'ta yok ama insan onaylı etiket kaydı var (İş 1.5d): yalnız kaydın
-  // karşılamadığı fotoğraflar istenir.
+  // karşılamadığı bir yüz varsa fotoğraf istenir.
   if (verified) {
-    const neededSlots = withoutSlotsCoveredByVerified(['front', 'ingredients', 'nutrition'], verified);
+    const neededSlots = allSlotsIfAnyNeeded(withoutSlotsCoveredByVerified([...ALL_SLOTS], verified));
     return {
       status: neededSlots.length === 0 ? 'complete' : 'missing_fields',
       neededSlots,

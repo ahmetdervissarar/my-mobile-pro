@@ -73,8 +73,13 @@ const EXTRA_PHOTO_SLOTS = new Map<string, IntakePhotoSlot>([
   ['nutrition_2', 'nutrition'],
   ['nutrition_3', 'nutrition'],
 ]);
+/**
+ * Barkod fotoğrafı: isteğe bağlı aidiyet kanıtı. Bütün kayıtlarda kabul edilir, istenen yüzlere
+ * girmez; eksikliği kaydı "tamamlanmamış" yapmaz (eski telefon sayfaları göndermez).
+ */
+const BARCODE_PHOTO_SLOT = 'barcode';
 /** submissionId (UUID) + '-' + slot + uzantı — istemciden gelen serbest bir yol DEĞİL. */
-const PHOTO_FILENAME_PATTERN = /^[0-9a-f-]+-(front|ingredients(_[23])?|nutrition(_[23])?)\.(jpg|png)$/;
+const PHOTO_FILENAME_PATTERN = /^[0-9a-f-]+-(barcode|front|ingredients(_[23])?|nutrition(_[23])?)\.(jpg|png)$/;
 
 export interface CreateIntakeRouterOptions {
   /** Yalnız testler için — production'da her zaman config.ts'in gerçek yolu kullanılır. */
@@ -293,7 +298,7 @@ export function createIntakeRouter(options: CreateIntakeRouterOptions = {}): Rou
       const baseSlot: IntakePhotoSlot | undefined = PHOTO_SLOTS.includes(slot as IntakePhotoSlot)
         ? (slot as IntakePhotoSlot)
         : EXTRA_PHOTO_SLOTS.get(slot);
-      if (!baseSlot) {
+      if (!baseSlot && slot !== BARCODE_PHOTO_SLOT) {
         res.status(400).json({ ok: false, error: 'invalid_slot' });
         return;
       }
@@ -312,7 +317,7 @@ export function createIntakeRouter(options: CreateIntakeRouterOptions = {}): Rou
         return;
       }
 
-      if (!submission.requestedSlots.includes(baseSlot)) {
+      if (baseSlot && !submission.requestedSlots.includes(baseSlot)) {
         res.status(400).json({ ok: false, error: 'slot_not_requested' });
         return;
       }

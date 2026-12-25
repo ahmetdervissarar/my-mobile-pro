@@ -80,12 +80,12 @@ try {
     assert.deepEqual(result.neededSlots, []);
   }
 
-  // ── Lookup: teyit → yalnız istenen yüzler + not ────────────────────────────
+  // ── Lookup: teyit → üç yüz birden + not ────────────────────────────
   {
     const result = evaluateBarcodeLookup(TEYIT_GTIN, 'RS-001', { collectionNeedsFilePath: needsPath });
     assert.equal(result.status, 'missing_fields');
     assert.equal(result.needReason, 'teyit');
-    assert.deepEqual(result.neededSlots, ['ingredients', 'nutrition']);
+    assert.deepEqual(result.neededSlots, ['front', 'ingredients', 'nutrition']);
     assert.equal(result.note, 'Kapak bandı listeyi örtüyor');
   }
 
