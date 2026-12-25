@@ -194,7 +194,7 @@ tbody tr[data-clickable]:active { background: var(--surface-alt); }
 
 .review-grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
 @media (min-width: 900px) {
-  main:has(#tab-labels:not([hidden])) { max-width: 1400px; }
+  main:has(#tab-labels:not([hidden])), main:has(#tab-held:not([hidden])) { max-width: 1400px; }
   .review-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
   .review-photos { position: sticky; top: 72px; max-height: calc(100vh - 88px); overflow-y: auto; }
 }
@@ -241,3 +241,32 @@ button.danger { background: var(--danger); color: #0a0a0a; margin-top: 12px; }
 .daily-report p { margin: 4px 0 8px; }
 .daily-table { width: auto; min-width: 320px; }
 .daily-table td, .daily-table th { padding: 4px 12px 4px 0; }
+
+/* ── Bekleyenler sekmesi (held.js, ADR-012) ──────────────────────────── */
+.tabs { flex-wrap: wrap; }
+.held-toolbar { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0 16px; align-items: end; }
+.held-inline { display: flex; gap: 8px; }
+.held-inline input { min-width: 0; }
+#heldTable { white-space: normal; }
+#heldTable td { vertical-align: top; }
+#heldTable td:first-child { min-width: 200px; }
+#heldTable .held-barcode { color: var(--muted); font-size: 12px; }
+#heldTable .code-link { text-align: left; }
+#heldDetailView h2 { margin-top: 16px; }
+#heldDetailView h3 { font-size: 14px; margin: 20px 0 8px; color: var(--muted); }
+.held-photo-controls { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
+.held-photo-controls label { margin: 0; white-space: nowrap; }
+.review-photos figure.unused img { opacity: 0.35; }
+.held-upload { border: 2px dashed var(--line); border-radius: 10px; padding: 6px 12px; margin-bottom: 16px; }
+.held-upload summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
+.held-upload input[type="file"] { padding: 10px 12px; }
+.held-seen { display: flex; gap: 8px; align-items: flex-start; margin: 4px 0; font-size: 14px; }
+.held-seen code { white-space: pre-wrap; word-break: break-word; flex: 1; }
+.held-seen button { min-height: 32px; padding: 0 10px; font-size: 13px; }
+.field.missing > label:first-child { color: var(--warn); }
+.held-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+.held-actions button { margin: 0; flex: 1 1 200px; }
+.held-confirm { background: var(--warn-bg); border-radius: 10px; padding: 12px; margin-top: 16px; }
+.held-confirm label.inline { color: var(--warn); }
+
+.held-unreadable { color: #f0b43c; }

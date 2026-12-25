@@ -27,6 +27,7 @@ import {
   validateLabelRead,
 } from './db.js';
 import type {
+  LabelBarcodeEvidence,
   LabelCandidate,
   LabelFields,
   LabelPhotoRef,
@@ -42,6 +43,8 @@ export interface LabelReadImport {
   photos: LabelPhotoRef[];
   observedAt: string;
   declaredProductKind?: LabelProductKind | null;
+  /** Barkod hiçbir fotoğrafta görülmediyse 'volunteer_entry' (barkod-kabul.mts yazar). */
+  barcodeEvidence?: LabelBarcodeEvidence | null;
   extractRead: LabelRead;
   verifyRead: LabelRead;
 }
@@ -116,6 +119,7 @@ export function importLabelReads(input: LabelReadImport): LabelReadImportResult 
       photos: input.photos,
       observedAt: input.observedAt,
       declaredProductKind: input.declaredProductKind ?? null,
+      barcodeEvidence: input.barcodeEvidence ?? null,
     });
     recordExtraction(created.id, extractRead);
     return recordVerification(created.id, verifyRead, differingFields);

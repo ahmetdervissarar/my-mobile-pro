@@ -411,3 +411,44 @@ console.log('LABEL_STATEMENT_ALLERGEN_FLEXIBLE_OK');
 }
 
 console.log('LABEL_STATEMENT_ALLERGEN_REVIEW_OK');
+
+// 17. Etikette liste yok, gıdanın adı alerjenin kendisi (ADR-011, proje sahibi kararı 2026-12-23):
+// yumurta okutan yumurta alerjisi olan kullanıcı uyarı alır; "alerjen bilgisi eksik" denmez.
+{
+  const named = (tag: string, traces: string[] = []): ProductFacts['allergenInfo'] =>
+    ({ dataStatus: 'present', declaredAllergens: [tag], traceAllergens: traces, source: 'label_food_name' });
+  const foods: [string, string, UserSensitivityProfile['allergens'][number]][] = [
+    ['Yumurta', 'en:eggs', 'egg'], ['Bulgur', 'en:gluten', 'gluten_wheat'], ['İrmik (buğday)', 'en:gluten', 'gluten_wheat'],
+    ['Buğday nişastası', 'en:gluten', 'gluten_wheat'], ['Buğday', 'en:gluten', 'gluten_wheat'], ['Süt', 'en:milk', 'milk'], ['Süt', 'en:milk', 'lactose'],
+    ['Ceviz', 'en:nuts', 'tree_nuts'], ['Fındık', 'en:nuts', 'tree_nuts'], ['Badem', 'en:nuts', 'tree_nuts'],
+  ];
+  for (const [text, tag, key] of foods) {
+    const facts = labelFacts({ productName: text, ingredientsText: text, ingredientsOrigin: 'food_name', allergenInfo: named(tag), missingFields: [] });
+    const { codes, banner } = page(facts, profile([key]));
+    assert.ok(codes.some((code) => code.startsWith('PROFILE_') && code.endsWith('_ALLERGEN_MATCH')), `${text} → ${key} uyarısı çıkmalı`);
+    assert.ok(!codes.some((code) => code.startsWith('MISSING_') || code === 'PROFILE_ALLERGEN_INFO_MISSING'), `${text} → "eksik" denmemeli`);
+    assert.equal(banner.status, 'declared_contains');
+    const { banner: noProfile } = page(facts, profile([]));
+    assert.ok(getAllergenStatusLine(noProfile).text.startsWith('Etiketteki ada göre: '), 'basılı beyan gibi sunulmaz');
+  }
+
+  // Basılı iz cümlesi adla birlikte taranır.
+  const traced = labelFacts({
+    ingredientsText: 'Yumurta', ingredientsOrigin: 'food_name', allergenStatementText: 'İz miktarda susam içerebilir.',
+    allergenInfo: named('en:eggs', ['en:sesame-seeds']), missingFields: [],
+  });
+  assert.ok(page(traced, profile(['sesame'])).codes.includes('PROFILE_SESAME_ALLERGEN_MATCH'));
+
+  // Adı alerjen olmayan gıda (pirinç): "alerjen bilgisi eksik" KALIR, kutu doğrulanmadı der; hiçbir profil alerjeni eşleşmez.
+  const all: UserSensitivityProfile['allergens'] = ['egg', 'milk', 'lactose', 'gluten_wheat', 'soy', 'peanut', 'tree_nuts', 'sesame', 'fish', 'shellfish'];
+  for (const text of ['Pirinç', 'Kırmızı mercimek', 'Su', 'Bal', 'Kahve', 'Şeker', 'Mısır']) {
+    const facts = labelFacts({ productName: text, ingredientsText: text, ingredientsOrigin: 'food_name' });
+    for (const key of all) {
+      const { codes, banner } = page(facts, profile([key]));
+      assert.ok(codes.includes('MISSING_ALLERGEN_INFO'), `${text}/${key}: alerjen bilgisi eksik kalmalı`);
+      assert.ok(!codes.some((code) => code.endsWith('_ALLERGEN_MATCH')), `${text}/${key}: yanlış eşleşme`);
+      assert.equal(banner.status, 'unknown_or_unverified');
+    }
+  }
+  console.log('LABEL_FOOD_NAME_ALLERGEN_OK');
+}

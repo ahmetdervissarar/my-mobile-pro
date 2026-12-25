@@ -26,6 +26,7 @@ import {
   recordExtraction,
   recordVerification,
 } from './db.js';
+import { foodNameIngredientsFor, ingredientsFromFoodName } from './foodNameIngredients.js';
 import { labelReviewFlags } from './review.js';
 import { createLabelReviewRouter } from './reviewRoutes.js';
 import type { CreateCandidateInput, LabelFields, LabelRead } from './types.js';
@@ -135,6 +136,15 @@ const escaping = makeCandidate(
   assert.equal(listingFlags[0].code, 'retailer_listing_source');
   assert.match(listingFlags[0].message, /market sitesi/);
   assert.match(listingFlags[0].message, /bağımsız değildir/);
+  // Barkodu fotoğrafta görülmeyen gönüllü kaydı: numarayla birlikte uyarı çıkar; diğerlerinde çıkmaz.
+  const scannedFlag = labelReviewFlags({ ...cracker, photoSource: 'intake', barcodeEvidence: 'volunteer_entry' }).find((flag) => flag.code === 'barcode_not_in_photo');
+  assert.ok(scannedFlag?.message.includes(cracker.barcode));
+  assert.ok(!labelReviewFlags(cracker).some((flag) => flag.code === 'barcode_not_in_photo'));
+  // OFF'tan eklenmiş yüz: gönüllü kaydında tarihiyle uyarı çıkar; tümü OFF olan adayda çıkmaz.
+  const offPhotos = [{ slot: 'ingredients' as const, ref: 'x.jpg', attribution: 'Open Food Facts katkıcıları — CC BY-SA — https://world.openfoodfacts.org/product/1 — fotoğraf tarihi 2024-03-01' }];
+  const mixedFlag = labelReviewFlags({ ...cracker, photoSource: 'intake', photos: offPhotos }).find((flag) => flag.code === 'photo_from_off');
+  assert.ok(mixedFlag?.message.includes('içindekiler (2024-03-01)'));
+  assert.ok(!labelReviewFlags({ ...cracker, photoSource: 'off_photo', photos: offPhotos }).some((flag) => flag.code === 'photo_from_off'));
   assert.equal(getCandidate(cracker.id)!.status, 'agreed', 'uyarı hesabı adayı değiştirmemeli');
 }
 
@@ -251,6 +261,98 @@ await withServer(async (base) => {
 
   const rejectedList = await (await fetch(`${base}/candidates?status=rejected`, { headers: auth })).json();
   assert.deepEqual(rejectedList.candidates.map((item: { id: string }) => item.id), [frontOnly.id]);
+});
+
+// ── Etiketinde liste olmayan tek maddeli gıdalar (ADR-011) ────────────────
+{
+  const yes: [string, string | null, string][] = [
+    ['ORTA BOY YUMURTA', 'Bili bili', 'Yumurta'],
+    ["Gezen Tavuk Yumurtası 30'lu", null, 'Yumurta'],
+    ['Pilavlık İthal Pirinç', 'EFSANE', 'Pirinç'],
+    ['EFSANE Yerli Osmancık Pirinç 2500 g', 'Efsane', 'Pirinç'],
+    ['YEŞİL MERCİMEK', 'tat', 'Yeşil mercimek'],
+    ['BEYAZ NOHUT', 'tat', 'Nohut'],
+    ['DOĞAL KAYNAK SUYU', 'ayran Su', 'Su'],
+    ['Doğal Mineralli Su', 'Mercan su', 'Doğal mineralli su'],
+    ['SÜZME ÇİÇEK BALI', 'Anavarza Bal', 'Bal'],
+    ['TÜRK orta kavrulmuş KAHVESİ', 'KAHVE DÜNYASI', 'Kahve'],
+    ['Buğday Nişastası', 'Dr. Oetker', 'Buğday nişastası'],
+    ['Pilavlık Bulgur', null, 'Bulgur'],
+    ['İRMİK', null, 'İrmik (buğday)'],
+    ['% 100 pancar şekeridir', null, 'Şeker'],
+  ];
+  for (const [name, brand, expected] of yes) assert.equal(ingredientsFromFoodName(name, brand), expected, name);
+  // Marka sözcüğü adın içinden silinip başka gıda üretilemez (alerjen incelemesi, bulgu 1).
+  for (const [name, brand] of [
+    ['Soya Sütü', 'Alpro Soya'], ['Yulaf Sütü', 'Yulaf'], ['Yulaf Sütü', 'Fomilk Yulaf'], ['Elma Suyu', 'Elma'], ['Elma Suyu', 'Elma Bahçesi'],
+    ['Badem Sütü', 'Badem'], ['Susamlı Yumurta', 'Susamlı Köy'],
+  ] as const) assert.equal(ingredientsFromFoodName(name, brand), null, `${brand}: ${name}`);
+  // Sözlük dışı tek sözcük bile öneriyi düşürür: birleşik ya da işlenmiş ürün adından içerik yazılmaz.
+  for (const name of [
+    'Yumurtalı Erişte', 'Yumurta Akı Tozu', 'Pirinç Patlağı', 'Pirinç Unu', 'Karpuz-Çilek Aromalı Doğal Zengin Mineralli Gazlı İçecek',
+    'Domates Suyu', 'Elma Suyu', 'Damla Sakızlı Türk Kahvesi', 'Laktozsuz Süt', 'Sütlü Nuriye', 'Çikolatalı Süt', 'Kavrulmuş Tuzlu Fındık',
+    '%100 KARIŞIK', 'Pudra Şekeri', 'Vanilinli Şeker', 'Mısır Cipsi', 'Mısır İrmiği', 'Sade Kesme Makarna', 'Bıldırcın Yumurtası', 'Fat Milk',
+    'Mercimek Çorbası', 'Pirinç Bulgur', 'Glutensiz Pirinç', 'Yağlı', '', null,
+  ]) assert.equal(ingredientsFromFoodName(name, null), null, String(name));
+
+  const eggFields: LabelFields = { ...emptyFields, productName: 'ORTA BOY YUMURTA', brand: 'Bili bili' };
+  const photos = (['front', 'ingredients', 'nutrition'] as const).map((slot) => ({ slot, ref: `label-store/batch/${slot}.jpg`, attribution: null }));
+  const base = { photoSource: 'intake' as const, photos, extractRead: read(eggFields), verifyRead: read({ ...eggFields, productName: 'YUMURTA' }) };
+  assert.equal(foodNameIngredientsFor(base), 'Yumurta', 'ad yazımı farklı olsa da aynı gıda');
+  const blocked: [string, Parameters<typeof foodNameIngredientsFor>[0]][] = [
+    ['ön yüz yok', { ...base, photos: photos.slice(1) }],
+    ['etiket yüzü yok', { ...base, photos: [photos[0]!, photos[2]!] }],
+    ['katalog kaydı', { ...base, photoSource: 'manufacturer_catalog' }],
+    ['liste okunamadı', { ...base, verifyRead: { ...read(eggFields), unreadableFields: ['ingredientsText'] } }],
+    ['eser cümlesi okunamadı', { ...base, extractRead: { ...read(eggFields), unreadableFields: ['traceStatementText'] } }],
+    ['bir okuma listeyi gördü', { ...base, verifyRead: read({ ...eggFields, ingredientsText: 'Yumurta, tuz' }) }],
+    ['adlar farklı gıda', { ...base, verifyRead: read({ ...eggFields, productName: 'Pirinç' }) }],
+    ['basılı cümle başka alerjen söylüyor', { ...base, extractRead: read({ ...eggFields, allergenStatementText: 'Süt içerir.' }) }],
+    ['ad bir okumada yok', { ...base, verifyRead: read({ ...eggFields, productName: null }) }],
+  ];
+  for (const [why, input] of blocked) assert.equal(foodNameIngredientsFor(input), null, why);
+}
+
+await withServer(async (base) => {
+  const eggFields: LabelFields = { ...emptyFields, productName: 'Yumurta' };
+  const make = (barcode: string, fields: LabelFields) => {
+    const created = createCandidate({
+      barcode, photoSource: 'intake', observedAt: '2026-12-20T10:00:00.000Z',
+      photos: [{ slot: 'front', ref: `label-store/batch/${barcode}-f.jpg`, attribution: null }, { slot: 'ingredients', ref: `label-store/batch/${barcode}-i.jpg`, attribution: null }],
+    });
+    recordExtraction(created.id, read(fields));
+    return recordVerification(created.id, read(fields), []);
+  };
+  const post = (id: string, body: unknown) =>
+    fetch(`${base}/candidates/${id}/approve`, {
+      method: 'POST', headers: { [ADMIN_KEY_HEADER]: ADMIN_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ approvedBy: 'proje-sahibi', productKind: 'general', ...(body as object) }),
+    });
+  const egg = make('8695077068422', eggFields);
+  assert.ok(labelReviewFlags(egg).some((flag) => flag.code === 'ingredients_from_food_name'));
+  const detail = await (await fetch(`${base}/candidates/${egg.id}`, { headers: { [ADMIN_KEY_HEADER]: ADMIN_KEY } })).json();
+  assert.equal(detail.foodNameIngredients, 'Yumurta');
+  assert.equal(detail.candidate.extractRead.fields.ingredientsText, null, 'okuma değişmeden kalmalı');
+
+  const filled = { ...eggFields, ingredientsText: 'Yumurta', ingredientsLang: 'tr', ingredientsOrigin: 'food_name' };
+  assert.equal((await post(egg.id, { fields: filled })).status, 400, 'liste yok işareti olmadan onaylanamaz');
+  assert.equal((await post(egg.id, { fields: filled, ingredientsChecked: true })).status, 400, 'karşılaştırma işareti yerine geçmez');
+  assert.equal((await post(egg.id, { fields: { ...filled, ingredientsText: 'Pirinç' }, noIngredientsListChecked: true })).status, 400, 'öneriden farklı metin');
+  assert.equal((await post(egg.id, { fields: { ...filled, ingredientsOrigin: 'tahmin' }, ingredientsChecked: true })).status, 400, 'geçersiz köken');
+  assert.equal((await post(egg.id, { fields: { ...filled, productName: 'Yumurtalı Erişte' }, noIngredientsListChecked: true })).status, 400, 'ad düzeltilince öneri düşer');
+  assert.equal((await post(egg.id, { fields: { ...filled, allergenStatementText: 'Gluten içerir.' }, noIngredientsListChecked: true })).status, 400, 'cümle başka alerjen söylüyor');
+  for (const typed of ['yumurta', 'Tavuk Yumurtası', 'Yumurta']) {
+    assert.equal((await post(egg.id, { fields: { ...eggFields, ingredientsText: typed }, ingredientsChecked: true })).status, 400, 'ad, basılı liste diye geçemez');
+  }
+  assert.equal((await post(egg.id, { fields: filled, noIngredientsListChecked: true })).status, 200);
+  assert.equal(getCurrentVerified('8695077068422')!.fields.ingredientsOrigin, 'food_name');
+
+  const cracker = make('8695077000644', { ...emptyFields, productName: 'Yumurtalı Kraker' });
+  assert.equal((await post(cracker.id, { fields: { ...cracker.extractRead!.fields, ingredientsText: 'Yumurta', ingredientsOrigin: 'food_name' }, noIngredientsListChecked: true })).status, 400);
+  assert.throws(() => {
+    const created = createCandidate({ barcode: '8695077048516', photoSource: 'intake', observedAt: '2026-12-20T10:00:00.000Z', photos: [{ slot: 'ingredients', ref: 'label-store/batch/x.jpg', attribution: null }] });
+    recordExtraction(created.id, read({ ...eggFields, ingredientsText: 'Yumurta', ingredientsOrigin: 'food_name' }));
+  }, /okumada bulunamaz/);
 });
 
 rmSync(fixtureDir, { recursive: true, force: true });

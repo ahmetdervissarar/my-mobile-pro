@@ -14,7 +14,7 @@
 //     ifadesi getirmesin.
 // Alerjen ve eser cümlelerinde yalnız harf/noktalama farkı ve cümlenin başındaki "Alerjen Uyarısı:" /
 // "Alerjen Bilgisi:" başlığı farkı kabul edilir (proje sahibi kararı, 2026-12-22: iki başlık aynı şeyi
-// söyler; ambalajda "Allerjen" diye basılmış başlık da aynıdır). Başlıktan sonraki cümle birebir aynı
+// söyler; ambalajda "Allerjen" diye basılmış ya da yalnız "Alerjen:" yazan başlık da aynıdır). Başlıktan sonraki cümle birebir aynı
 // olmalıdır. Bir okumada boş, diğerinde dolu alan "anlamı aynı" değildir; tek istisna (proje sahibi
 // kararı, 2026-12-23): alerjen cümlesi alanındaki metin yalnız yazı biçimini anlatıyorsa ("Alerjenler
 // koyu yazılmıştır.") hangi alerjenin bulunduğunu söylemez, diğer okumada olmaması fark sayılmaz.
@@ -70,7 +70,7 @@ function fuzzyTokens(a: string[], b: string[]): string[] | null {
 const sentences = (s: string) => s.split(/(?<=\.)(?!\d)\s*/).filter((x) => x.trim());
 
 // Yalnız cümlenin en başındaki, iki noktayla biten başlık; başka hiçbir kelime atılmaz.
-const ALLERGEN_HEADING = /^\s*all?erjen\s+(?:uyarısı|bilgisi)\s*:\s*/u;
+const ALLERGEN_HEADING = /^\s*all?erjen(?:\s+(?:uyarısı|bilgisi))?\s*:\s*/u;
 const withoutHeading = (s: string) => normalize(s.toLocaleLowerCase('tr').replace(ALLERGEN_HEADING, ''));
 
 // Kapalı kelime listesi: yalnız alerjenlerin ambalajda NASIL yazıldığını anlatan cümleler.

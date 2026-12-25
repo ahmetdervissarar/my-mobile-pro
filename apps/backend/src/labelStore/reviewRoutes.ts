@@ -10,6 +10,7 @@
  * Fotoğraflar adayın kendi fotoğraf listesinden SIRA NUMARASIYLA sunulur;
  * istemciden serbest dosya yolu kabul edilmez. Günlüğe alan değeri yazılmaz.
  */
+import { foodNameIngredientsFor } from './foodNameIngredients.js';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, extname, resolve, sep } from 'node:path';
 
@@ -22,6 +23,8 @@ import {
   approveCandidate,
   getCandidate,
   getCurrentVerified,
+  HeldProductNotFoundError,
+  HeldProductStateError,
   isLabelStoreDbReady,
   LabelCandidateNotFoundError,
   LabelStoreStateError,
@@ -29,6 +32,7 @@ import {
   listCandidatesByStatus,
   rejectCandidate,
 } from './db.js';
+import { createHeldRouter } from './heldRoutes.js';
 import {
   LABEL_REJECT_REASONS,
   LABEL_REVIEW_PRODUCT_KINDS,
@@ -62,14 +66,18 @@ export interface CreateLabelReviewRouterOptions {
 }
 
 function productNameOf(candidate: LabelCandidate): string | null {
-  return candidate.extractRead?.fields.productName ?? candidate.verifyRead?.fields.productName ?? null;
+  return candidate.humanEntry?.fields.productName ?? candidate.extractRead?.fields.productName ?? candidate.verifyRead?.fields.productName ?? null;
 }
 
 function brandOf(candidate: LabelCandidate): string | null {
-  return candidate.extractRead?.fields.brand ?? candidate.verifyRead?.fields.brand ?? null;
+  return candidate.humanEntry?.fields.brand ?? candidate.extractRead?.fields.brand ?? candidate.verifyRead?.fields.brand ?? null;
 }
 
 function sendError(res: Response, err: unknown): void {
+  if (err instanceof HeldProductNotFoundError || err instanceof HeldProductStateError) {
+    res.status(err instanceof HeldProductStateError ? 409 : 404).json({ ok: false, error: 'held', message: err.message });
+    return;
+  }
   if (err instanceof LabelCandidateNotFoundError) {
     res.status(404).json({ ok: false, error: 'candidate_not_found' });
     return;
@@ -90,6 +98,24 @@ function sendError(res: Response, err: unknown): void {
 export function createLabelReviewRouter(options: CreateLabelReviewRouterOptions = {}): Router {
   const router = Router();
   const photoRootDir = resolve(options.photoRootDir ?? dirname(getLabelStoreDataDir()));
+
+  /** Gösterge yalnız kök dizinin İÇİNDE bir resim dosyasına çözülebilir. */
+  const sendPhoto = (res: Response, ref: string): void => {
+    const filePath = resolve(photoRootDir, ref);
+    const contentType = PHOTO_CONTENT_TYPES[extname(filePath).toLowerCase()];
+    if (!filePath.startsWith(photoRootDir + sep) || !contentType) {
+      res.status(400).json({ ok: false, error: 'invalid_photo_ref' });
+      return;
+    }
+    if (!existsSync(filePath)) {
+      res.status(404).json({ ok: false, error: 'photo_file_missing' });
+      return;
+    }
+
+    res.setHeader('Content-Type', contentType);
+    res.setHeader('Cache-Control', 'private, max-age=3600');
+    res.send(readFileSync(filePath));
+  };
 
   router.use(requireAdminAuth);
   router.use(express.json({ limit: '200kb' }));
@@ -115,7 +141,7 @@ export function createLabelReviewRouter(options: CreateLabelReviewRouterOptions 
 
     const catalog = getCatalog();
     const candidates = statuses
-      .flatMap((status) => listCandidatesByStatus(status, 500))
+      .flatMap((status) => listCandidatesByStatus(status, 20_000))
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))
       .map((candidate) => ({
         id: candidate.id,
@@ -149,6 +175,7 @@ export function createLabelReviewRouter(options: CreateLabelReviewRouterOptions 
         ok: true,
         candidate,
         flags: labelReviewFlags(candidate),
+        foodNameIngredients: foodNameIngredientsFor(candidate),
         photos: candidate.photos.map((photo, index) => ({
           index,
           slot: photo.slot,
@@ -178,21 +205,7 @@ export function createLabelReviewRouter(options: CreateLabelReviewRouterOptions 
       return;
     }
 
-    // Gösterge yalnız kök dizinin İÇİNDE bir resim dosyasına çözülebilir.
-    const filePath = resolve(photoRootDir, photo.ref);
-    const contentType = PHOTO_CONTENT_TYPES[extname(filePath).toLowerCase()];
-    if (!filePath.startsWith(photoRootDir + sep) || !contentType) {
-      res.status(400).json({ ok: false, error: 'invalid_photo_ref' });
-      return;
-    }
-    if (!existsSync(filePath)) {
-      res.status(404).json({ ok: false, error: 'photo_file_missing' });
-      return;
-    }
-
-    res.setHeader('Content-Type', contentType);
-    res.setHeader('Cache-Control', 'private, max-age=3600');
-    res.send(readFileSync(filePath));
+    sendPhoto(res, photo.ref);
   });
 
   router.post('/candidates/:id/approve', (req, res) => {
@@ -219,6 +232,8 @@ export function createLabelReviewRouter(options: CreateLabelReviewRouterOptions 
       sendError(res, err);
     }
   });
+
+  router.use('/held', createHeldRouter({ photoRootDir, sendPhoto, sendError }));
 
   return router;
 }

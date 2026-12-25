@@ -615,6 +615,11 @@ export default function ProductResultScreen() {
                   <Text style={{ fontSize: 13, color: colors.ink, lineHeight: 18 }}>
                     {displayIngredients?.trim() || 'İçindekiler bilgisi bulunamadı.'}
                   </Text>
+                  {backendProductFacts?.ingredientsOrigin === 'food_name' ? (
+                    <Text style={{ fontSize: 12, color: colors.muted, lineHeight: 16, marginTop: spacing.xs }}>
+                      Bu ürünün etiketinde içindekiler listesi yok; bu bilgi etiketteki ürün adından yazıldı. Ambalajı kontrol edin.
+                    </Text>
+                  ) : null}
                 </CollapsibleSection>
               ) : null}
 

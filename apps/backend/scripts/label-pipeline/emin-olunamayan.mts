@@ -6,7 +6,8 @@
 //
 // Emin olunamayan sayılır (kurallar, deterministik):
 //   1. İki okuma içindekiler, alerjen cümlesi, eser cümlesi veya herhangi bir besin değerinde ayrışıyor.
-//   2. İki okumada da içindekiler yok (fotoğraf var ama okunamadı).
+//   2. İki okumada da içindekiler yok. İstisna (ADR-011): etikette liste görünmüyor ve basılı ad tek
+//      maddeli bir gıda (yumurta, pirinç, su…); koşullar src/labelStore/foodNameIngredients.ts.
 //   3. Bir okuyucunun notu başka bir ürünü ya da birleştirilemeyen parçaları bildiriyor.
 //   4. Parti oturumunun teyit kararı: --ekle=<barkod,barkod> (ör. besin tablosu kaymış, iki okuma
 //      aynı olsa bile okuyucu emin değil).
@@ -38,6 +39,8 @@ import { pathToFileURL } from 'node:url';
 const b = process.cwd();
 const { compareLabelReads } = await import(pathToFileURL(join(b, 'src/labelStore/compareReads.ts')).href);
 const { sameMeaning } = await import(pathToFileURL(join(b, 'scripts/label-pipeline/anlam-farki.mts')).href);
+
+const { foodNameIngredientsFor } = await import(pathToFileURL(join(b, 'src/labelStore/foodNameIngredients.ts')).href);
 
 const args = process.argv.slice(2);
 const batchArg = args.find((a) => !a.startsWith('--'));
@@ -73,6 +76,7 @@ const sources = (bc: string): string[] =>
 type Row = { barcode: string; name: string; reasons: string[] };
 const rows: Row[] = [];
 const tolerated: string[] = [];
+const fromName: string[] = [];
 const TEXT_FIELDS = new Set(['ingredientsText', 'allergenStatementText', 'traceStatementText']);
 for (const e of manifest) {
   const bc = e.barcode as string;
@@ -91,7 +95,11 @@ for (const e of manifest) {
       return !m.same;
     });
     if (diff.length) reasons.push(`iki okuma ayrışıyor: ${diff.join(', ')}`);
-    if (!a?.fields?.ingredientsText && !v?.fields?.ingredientsText) reasons.push('içindekiler iki okumada da yok');
+    if (!a?.fields?.ingredientsText && !v?.fields?.ingredientsText) {
+      const food = foodNameIngredientsFor({ photoSource: imp.photoSource, photos: imp.photos, extractRead: a, verifyRead: v });
+      if (food) fromName.push(`  ${bc}  ${name}: içindekiler etiketteki addan "${food}" (onayda işaretlenir)`);
+      else reasons.push('içindekiler iki okumada da yok');
+    }
     for (const [who, r] of [['okuma 1', a], ['okuma 2', v]] as const) {
       if (typeof r?.notes === 'string' && NOTE_FLAG.test(r.notes)) reasons.push(`${who} notu: ${r.notes.match(/[^.;]*(farklı ürün|başka (bir )?ürüne ait|ait değil|birleştirilemedi)[^.;]*/i)?.[0]?.trim()}`);
     }
@@ -103,6 +111,7 @@ for (const e of manifest) {
 
 console.log(`Parti: ${basename(batchDir)} | ürün: ${manifest.length} | emin olunamayan: ${rows.length}`);
 if (tolerated.length) console.log(`Anlamı aynı fark (bekletilmez, onayda seçilir): ${tolerated.length}\n${tolerated.join('\n')}`);
+if (fromName.length) console.log(`Etiketinde liste olmayan tek maddeli gıda (ADR-011): ${fromName.length}\n${fromName.join('\n')}`);
 for (const r of rows) console.log(`  ${r.barcode}  ${r.name}  — ${r.reasons.join('; ')}`);
 if (dry || rows.length === 0) {
   if (dry) console.log('Kuru çalıştırma: hiçbir şey taşınmadı.');

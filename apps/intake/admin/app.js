@@ -23,6 +23,7 @@
     nutrition: 'Besin tablosu',
     nutrition_2: 'Besin tablosu (2)',
     nutrition_3: 'Besin tablosu (3)',
+    barcode: 'Barkod',
   };
 
   const el = (id) => document.getElementById(id);

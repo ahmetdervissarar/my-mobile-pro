@@ -41,7 +41,11 @@ const files = [];
 for (const session of existsSync(projectDir) ? readdirSync(projectDir) : []) {
   const sub = join(projectDir, session, 'subagents');
   if (!existsSync(sub) || !statSync(sub).isDirectory()) continue;
-  for (const name of readdirSync(sub)) if (name.endsWith('.jsonl')) files.push(join(sub, name));
+  for (const name of readdirSync(sub)) {
+    const file = join(sub, name);
+    // Partiden önce son kez yazılmış döküm bu partinin okumasını içeremez; açılmaz (hız).
+    if (name.endsWith('.jsonl') && statSync(file).mtimeMs >= batchCreatedMs) files.push(file);
+  }
 }
 
 let found = 0;

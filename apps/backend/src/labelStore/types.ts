@@ -41,10 +41,20 @@ export function isPublishedListingSource(source: LabelPhotoSource): source is 'm
  * (görsel okuma yok). Böyle iki okuma birbirinden bağımsız değildir.
  * 'listing_text': değerler market sitesi ürün kartının metninden alındı (görsel
  * okuma yok); iki okuma aynı metindir, bağımsız değildir.
+ * 'human_entry': bekleyenler ekranında insanın yazdığı değerler (ADR-012). Makine
+ * okuması DEĞİLDİR: extractRead/verifyRead içinde bulunamaz, yalnız humanEntry'de durur.
  */
-export type LabelReaderKind = 'desktop_session' | 'api' | 'pdf_text' | 'listing_text';
+export type LabelReaderKind = 'desktop_session' | 'api' | 'pdf_text' | 'listing_text' | 'human_entry';
 
-export type LabelPhotoSlot = 'front' | 'ingredients' | 'nutrition';
+/** 'barcode': gönüllünün barkod fotoğrafı; yalnız aidiyet kanıtıdır, hiçbir alanı desteklemez. */
+export type LabelPhotoSlot = 'front' | 'ingredients' | 'nutrition' | 'barcode';
+
+/**
+ * Barkod–ürün bağının kanıtı. 'volunteer_entry': barkod hiçbir fotoğrafta görülmedi;
+ * yalnız gönüllünün telefonda okuttuğu/yazdığı numaraya dayanır (proje sahibi kararı
+ * 2026-12-23). Onay ekranında uyarı olarak gösterilir. null: özel bir durum bildirilmedi.
+ */
+export type LabelBarcodeEvidence = 'volunteer_entry';
 
 /**
  * Nutri-Score hesabının gerektirdiği ürün türü (İş 1.3c). Etiketten OKUNAN bir
@@ -100,8 +110,14 @@ export interface LabelFields {
   brand: string | null;
   /** Etikette yazdığı gibi net miktar (ör. "1 L", "500 g"). */
   quantityText: string | null;
-  /** İçindekiler listesi, etikette yazdığı gibi. */
+  /** İçindekiler listesi, etikette yazdığı gibi (tek istisna: ingredientsOrigin). */
   ingredientsText: string | null;
+  /**
+   * 'food_name': etikette içindekiler listesi YOK; ingredientsText etikette basılı
+   * gıda adından dolduruldu ve onaylayan listenin olmadığını işaretledi (ADR-011).
+   * Okumalarda bulunmaz, yalnız onaylı kayıtta olur. Yoksa metin basılı listedir.
+   */
+  ingredientsOrigin?: 'food_name';
   ingredientsLang: string | null;
   /** Etiketteki alerjen beyanı ifadesi, olduğu gibi (ör. "Süt ürünü içerir."). */
   allergenStatementText: string | null;
@@ -135,11 +151,15 @@ export interface LabelCandidate {
   observedAt: string;
   /** Fotoğrafı gönderenin beyan ettiği ürün türü; beyan edilmediyse null. */
   declaredProductKind: LabelProductKind | null;
+  /** Barkod fotoğrafta görülmediyse 'volunteer_entry'; yoksa null. */
+  barcodeEvidence: LabelBarcodeEvidence | null;
   status: LabelCandidateStatus;
   extractRead: LabelRead | null;
   verifyRead: LabelRead | null;
   /** İki okumanın ayrıştığı alan adları; doğrulama yapılmadıysa null. */
   differingFields: string[] | null;
+  /** Bekleyenler ekranında onaylanan elle giriş (reader: 'human_entry', ADR-012); yoksa null. */
+  humanEntry: LabelRead | null;
   decidedBy: string | null;
   decidedAt: string | null;
   rejectionReason: string | null;
@@ -163,6 +183,11 @@ export interface VerifiedLabelProduct {
   /** Nutri-Score için ürün türü; bilinmiyorsa null (o zaman not hesaplanmaz). */
   productKind: LabelProductKind | null;
   productKindSource: LabelProductKindSource | null;
+  /**
+   * Bekleyenler ekranından onaylanan kayıtta, değeri hiçbir makine okumasında bulunmayan
+   * (insanın yazdığı) alanlar (ADR-012). Öbür onaylarda null: kaydedilmedi.
+   */
+  manualFields: string[] | null;
   approvedBy: string;
   approvedAt: string;
   /** Yerine yeni sürüm geldiyse o an; güncel sürümde null. Eski sürüm silinmez. */
@@ -176,6 +201,7 @@ export interface CreateCandidateInput {
   observedAt: string;
   /** Fotoğrafı gönderenin beyan ettiği ürün türü (isteğe bağlı). */
   declaredProductKind?: LabelProductKind | null;
+  barcodeEvidence?: LabelBarcodeEvidence | null;
 }
 
 export interface ApproveCandidateInput {
@@ -196,4 +222,74 @@ export interface ApproveCandidateInput {
 export interface RejectCandidateInput {
   rejectedBy: string;
   reason: string;
+}
+
+// ── Bekleyen ürünler (ADR-012) ───────────────────────────────────────────
+
+/** Bekleme nedeninin türü; yalnız listede süzmek içindir. */
+export type HeldProductKind = 'decision' | 'missing' | 'barcode' | 'new';
+export type HeldProductStatus = 'open' | 'approved' | 'closed';
+
+export interface HeldPhoto {
+  /** Kalıcı kimlik; fotoğraf bu kimlikle sunulur, istemciden dosya yolu alınmaz. */
+  id: string;
+  /** null: bu fotoğraf kullanılmaz (türü seçilmemiş ya da başka ürüne ait). */
+  slot: LabelPhotoSlot | null;
+  ref: string;
+  attribution: string | null;
+  /** Fotoğrafın çekildiği an (ISO); eklenen fotoğrafta kullanıcının bildirdiği gün. */
+  takenAt: string;
+  origin: 'batch' | 'uploaded';
+}
+
+/** Yarım kalan form, ekrandaki hâliyle (ham metin). Hiçbir değerlendirmeye girmez. */
+export interface HeldDraft {
+  barcode: string;
+  text: Partial<Record<string, string>>;
+  nutrition: Partial<Record<string, string>>;
+  basis: '' | '100g' | '100ml';
+  noNutrition: boolean;
+  noIngredientsList: boolean;
+  productKind: string;
+}
+
+export interface HeldProduct {
+  id: string;
+  /** İçe alınan kaydın değişmez anahtarı: "<parti>/<barkod>"; elle eklenende "elle/<id>". */
+  sourceKey: string;
+  /** Gelen numara; onayda düzeltilirse bile burada değişmeden kalır. */
+  barcode: string;
+  batch: string;
+  title: string | null;
+  kind: HeldProductKind;
+  reason: string;
+  needed: string | null;
+  photoSource: LabelPhotoSource;
+  photos: HeldPhoto[];
+  declaredProductKind: LabelProductKind | null;
+  barcodeEvidence: LabelBarcodeEvidence | null;
+  firstRead: LabelRead | null;
+  secondRead: LabelRead | null;
+  draft: HeldDraft | null;
+  status: HeldProductStatus;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  closeReason: string | null;
+  candidateId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type CreateHeldProductInput = Pick<
+  HeldProduct,
+  'sourceKey' | 'barcode' | 'batch' | 'title' | 'kind' | 'reason' | 'needed' | 'photoSource' | 'photos' |
+  'declaredProductKind' | 'barcodeEvidence' | 'firstRead' | 'secondRead'
+>;
+
+export interface ApproveHeldInput {
+  /** Onaylanan (gerekirse düzeltilmiş) barkod. */
+  barcode: string;
+  approvedBy: string;
+  fields: LabelFields;
+  productKind: LabelProductKind | null;
 }

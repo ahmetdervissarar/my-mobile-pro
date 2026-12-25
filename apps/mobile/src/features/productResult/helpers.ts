@@ -254,6 +254,8 @@ export interface AllergenBannerData {
    * incelemesi B1): liste eksik olabilir, satır "beyan tam okunamadı" der.
    */
   statementPartial?: boolean;
+  /** Alerjen bir beyan cümlesinden değil, etiketteki gıda adından geliyor (ADR-011). */
+  declaredFromFoodName?: boolean;
 }
 
 /**
@@ -279,7 +281,10 @@ export function getAllergenBannerData(input: {
     const statementPartial = allergenInfo.partial === true;
 
     if (declaredList.length > 0) {
-      return { status: 'declared_contains', declaredList, traceList, criticalMatches, displayInfo: null, perKey: [], statementPartial };
+      return {
+        status: 'declared_contains', declaredList, traceList, criticalMatches, displayInfo: null, perKey: [], statementPartial,
+        ...(allergenInfo.source === 'label_food_name' ? { declaredFromFoodName: true } : {}),
+      };
     }
 
     if (traceList.length > 0) {
@@ -494,6 +499,16 @@ export function riskInputTextsFromFacts(facts: Pick<
     facts.allergenInfo.partial !== true
   ) {
     return { ingredients, allergenInfo: statement, allergenScanText: scan(null) };
+  }
+  // Etikette liste yok, gıdanın adı alerjenin kendisi (yumurta): ad beyan yerine
+  // geçer (ADR-011). Basılı cümle varsa o da birlikte gider.
+  if (
+    tagNames &&
+    facts.allergenInfo?.dataStatus === 'present' &&
+    facts.allergenInfo.source === 'label_food_name' &&
+    facts.allergenInfo.partial !== true
+  ) {
+    return { ingredients, allergenInfo: [statement, tagNames].filter(Boolean).join('\n'), allergenScanText: scan(null) };
   }
   // Tanınmayan ya da yalnız iz bildiren beyan: yine de taranır (her alerjen uyarı
   // üretir) ama veri varlığı sayılmaz; "bilgi eksik" uyarıları olduğu gibi kalır.

@@ -31,6 +31,7 @@
       <nav class="tabs" role="tablist">
         <button id="tabBtnIntake" class="tab active" role="tab" aria-selected="true">Gönüllü kayıtları</button>
         <button id="tabBtnLabels" class="tab" role="tab" aria-selected="false">Etiket onayı</button>
+        <button id="tabBtnHeld" class="tab" role="tab" aria-selected="false">Bekleyenler</button>
         <button id="tabBtnVolunteers" class="tab" role="tab" aria-selected="false">Gönüllüler</button>
       </nav>
 
@@ -76,6 +77,38 @@
           </div>
         </div>
         <div id="labelDetailView" hidden></div>
+      </div>
+
+      <!-- 2d) Bekleyen ürünler: elle tamamlama (held.js, ADR-012) -->
+      <div id="tab-held" hidden>
+        <div id="heldListView">
+          <div class="held-toolbar">
+            <div><label for="heldSearch">Ara (ad ya da barkod)</label><input id="heldSearch" type="search" autocomplete="off" /></div>
+            <div><label for="heldFilter">Göster</label>
+              <select id="heldFilter">
+                <option value="open">Hepsi</option>
+                <option value="open:decision">Kararınızı bekleyenler</option>
+                <option value="open:missing">Bilgisi ya da fotoğrafı eksik olanlar</option>
+                <option value="open:barcode">Barkodu şüpheli olanlar</option>
+                <option value="open:new">Elle eklediklerim</option>
+                <option value="approved">Onayladıklarım</option>
+                <option value="closed">Listeden çıkardıklarım</option>
+              </select></div>
+            <form id="heldNewForm"><label for="heldNewBarcode">Yeni ürün ekle</label>
+              <div class="held-inline"><input id="heldNewBarcode" type="text" inputmode="numeric" autocomplete="off" placeholder="Barkod" /><button class="secondary" type="submit">Ekle</button></div></form>
+          </div>
+          <p class="hint">Bu ürünler uygulamada görünmez. Birini açın, eksiğini paketten ya da fotoğraftan tamamlayın, sonra onaylayın.</p>
+          <p id="heldMessage" class="success" aria-live="polite" hidden></p>
+          <p id="heldListError" class="error" hidden></p>
+          <p id="heldCount" class="hint" aria-live="polite"></p>
+          <div class="table-scroll">
+            <table id="heldTable">
+              <thead><tr><th>Ürün</th><th>Neden bekliyor</th><th>Gereken</th><th>Fotoğraf</th><th>Durum</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+        <div id="heldDetailView" hidden></div>
       </div>
 
       <div id="tab-intake">
@@ -152,6 +185,7 @@
 
   <script src="app.js"></script>
   <script src="labels.js"></script>
+  <script src="held.js"></script>
   <script src="volunteers.js"></script>
 </body>
 </html>

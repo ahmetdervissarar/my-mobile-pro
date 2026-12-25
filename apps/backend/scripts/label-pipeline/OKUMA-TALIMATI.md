@@ -167,6 +167,9 @@ Biçim: bir Markdown tablosu, her ürün bir satır:
 `durum` şu değerlerden biri olur (yalnız kendi okumana bakarak):
 - `okundu` — içindekiler okundu.
 - `icindekiler-yok` — içindekiler okunamadı veya fotoğrafta yok, ama besin tablosu var.
+  Liste **var ama okunamıyorsa** `unreadableFields`'a `ingredientsText` yaz. Fotoğraflarda **hiç
+  liste görünmüyorsa** (yumurta, pirinç, su gibi) alanı null bırak, `ingredientsText`'i
+  `unreadableFields`'a yazma ve `notes`'ta belirt. Ürün adını içindekiler alanına yazma (ADR-011).
 - `icerik-yok` — ne içindekiler ne besin tablosu okunabildi.
 - `barkod-farkli` — fotoğraftaki barkod rakamları iş listesindeki barkoddan farklı.
 - `gida-disi-gorunuyor` — etiket kozmetik, temizlik, mama dışı hayvan ürünü gibi görünüyor

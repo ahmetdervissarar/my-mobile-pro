@@ -7,17 +7,20 @@
  * ve ağa dokunmaz (bkz. reviewRoutes.ts).
  *
  * Uyarılar yalnız hatırlatmadır: hiçbiri bir alanı değiştirmez, alerjen
- * değerlendirmesi veya puan üretmez. Alerjen kuralı gevşetilmez: içindekiler
- * okunmamışsa alerjen/eser ifadesi tek başına alerjen bilgisi sayılmaz.
+ * değerlendirmesi veya puan üretmez.
  */
 import { LabelStoreValidationError } from './db.js';
+import { foodNameFromFields, foodNameIngredientsFor, ingredientsFromFoodName } from './foodNameIngredients.js';
 import { assertFieldsBackedByPhotos } from './importReads.js';
 import type { LabelCandidate, LabelFields, LabelPhotoSlot, LabelProductKind, LabelRead } from './types.js';
 
 export type LabelReviewFlagCode =
+  | 'barcode_not_in_photo'
+  | 'photo_from_off'
   | 'reads_differ'
   | 'nutrition_without_nutrition_photo'
   | 'statements_without_ingredients'
+  | 'ingredients_from_food_name'
   | 'manufacturer_free_from_claim'
   | 'ingredients_may_be_incomplete'
   | 'reader_notes'
@@ -104,6 +107,29 @@ export function labelReviewFlags(candidate: LabelCandidate): LabelReviewFlag[] {
     });
   }
 
+  if (candidate.barcodeEvidence === 'volunteer_entry') {
+    flags.push({
+      code: 'barcode_not_in_photo',
+      message:
+        `Barkod hiçbir fotoğrafta görülmedi; ${candidate.barcode} numarasını gönüllü okuttu ya da elle yazdı. ` +
+        'Numaranın bu ürüne ait olduğundan emin değilseniz onaylamayın.',
+    });
+  }
+
+  // Gönüllü kaydına OFF'tan eklenmiş yüz (off-tamamla.mts): fotoğraflar farklı tarihlerde çekilmiştir.
+  if (candidate.photoSource === 'intake') {
+    const borrowed = candidate.photos.filter((photo) => photo.attribution?.startsWith('Open Food Facts'));
+    if (borrowed.length > 0) {
+      const names = borrowed.map((photo) => `${photo.slot === 'ingredients' ? 'içindekiler' : photo.slot === 'front' ? 'ön yüz' : 'besin tablosu'} (${/fotoğraf tarihi (\S+)/.exec(photo.attribution!)?.[1] ?? 'tarih bilinmiyor'})`);
+      flags.push({
+        code: 'photo_from_off',
+        message:
+          `Şu fotoğraf Open Food Facts'ten alındı, gönüllü çekmedi: ${names.join(', ')}. Ambalaj ya da içerik o tarihten sonra ` +
+          'değişmiş olabilir; öbür fotoğraflarla aynı ürün ve aynı çeşit olduğundan emin değilseniz onaylamayın.',
+      });
+    }
+  }
+
   if (candidate.status === 'disagreed' && (candidate.differingFields?.length ?? 0) > 0) {
     flags.push({
       code: 'reads_differ',
@@ -118,7 +144,18 @@ export function labelReviewFlags(candidate: LabelCandidate): LabelReviewFlag[] {
     });
   }
 
+  const foodName = foodNameIngredientsFor(candidate);
+  if (foodName !== null) {
+    flags.push({
+      code: 'ingredients_from_food_name',
+      message:
+        `İki okuma da içindekiler listesi görmedi. İçindekiler alanı etiketteki ürün adından "${foodName}" olarak dolduruldu. ` +
+        'Fotoğraflarda liste varsa ya da ürün birden çok bileşenliyse bu öneriyi kullanmayın.',
+    });
+  }
+
   if (
+    foodName === null &&
     all.some(
       (read) =>
         !hasText(read.fields.ingredientsText) &&
@@ -128,7 +165,7 @@ export function labelReviewFlags(candidate: LabelCandidate): LabelReviewFlag[] {
     flags.push({
       code: 'statements_without_ingredients',
       message:
-        'İçindekiler okunamadı ama alerjen/eser ifadesi okundu. İçindekiler olmadan alerjen bilgisi verilmez; bu ifade tek başına alerjen değerlendirmesine girmez.',
+        'İçindekiler okunamadı ama alerjen/eser ifadesi okundu. Bu ifade uygulamada taranır ve uyarı üretir; içindekiler ise "eksik" görünür.',
     });
   }
 
@@ -169,7 +206,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function parsePerson(value: unknown, fieldName: string): string {
+export function parsePerson(value: unknown, fieldName: string): string {
   if (typeof value !== 'string' || value.trim().length === 0) {
     throw new LabelStoreValidationError(`${fieldName} boş olamaz.`);
   }
@@ -185,6 +222,8 @@ function parsePerson(value: unknown, fieldName: string): string {
  *   - alanlar her zaman açıkça gönderilir (ekran ne gösterdiyse o onaylanır)
  *   - ürün türü açıkça seçilir; "bilinmiyor" (null) da bir seçimdir
  *   - içindekiler doluysa onaylayan fotoğrafla karşılaştırdığını işaretler
+ *   - içindekiler etiketteki gıda adından doldurulduysa (ADR-011) metin adayın
+ *     önerisiyle aynı olmalı ve onaylayan etikette liste olmadığını işaretler
  *   - alanlar fotoğraflarla desteklenmelidir (içe aktarma kuralının aynısı)
  * Alanların biçim denetimi depoda (approveCandidate) yapılır.
  */
@@ -202,7 +241,24 @@ export function parseApproveRequest(body: unknown, candidate: LabelCandidate): P
     throw new LabelStoreValidationError('Ürün türü geçersiz.');
   }
 
-  if (hasText(fields.ingredientsText) && body.ingredientsChecked !== true) {
+  const suggestion = foodNameIngredientsFor(candidate);
+  if (fields.ingredientsOrigin === 'food_name') {
+    if (suggestion === null || fields.ingredientsText !== suggestion) {
+      throw new LabelStoreValidationError('İçindekiler bu ürünün etiketteki adından doldurulamaz.');
+    }
+    // Onaylayan adı ya da alerjen cümlesini düzeltmiş olabilir; tek maddeli gıda kuralı son hâle de uygulanır.
+    if (foodNameFromFields(fields) !== suggestion) {
+      throw new LabelStoreValidationError(
+        `Ürün adı ya da alerjen cümlesi "${suggestion}" ile uyuşmuyor. Ürün tek maddeli değilse içindekiler kutusunu boşaltın.`,
+      );
+    }
+    if (body.noIngredientsListChecked !== true) {
+      throw new LabelStoreValidationError('Etiketin bütün yüzlerine bakıldığı ve içindekiler listesi olmadığı işaretlenmeli.');
+    }
+  } else if (suggestion !== null && hasText(fields.ingredientsText) && ingredientsFromFoodName(fields.ingredientsText, null) === suggestion) {
+    // Ürün adını elle yazmak basılı liste sayılmaz; köken işareti kaybolmasın.
+    throw new LabelStoreValidationError(`İçindekiler kutusundaki metin ürünün adı. Öneriyi değiştirmeden "${suggestion}" olarak bırakın.`);
+  } else if (hasText(fields.ingredientsText) && body.ingredientsChecked !== true) {
     throw new LabelStoreValidationError('İçindekiler fotoğrafla karşılaştırıldı olarak işaretlenmeli.');
   }
 

@@ -36,9 +36,11 @@ export function getAllergenStatusLine(data: AllergenBannerData): AllergenStatusL
   }
 
   if (data.declaredList.length > 0) {
+    // Etikette liste ve cümle yoksa alerjen ürünün adından gelir (ADR-011); "beyanda" denmez.
+    const lead = data.declaredFromFoodName ? 'Etiketteki ada göre' : 'Beyanda';
     return data.statementPartial
-      ? { tone: 'caution', text: `Beyanda: ${data.declaredList.join(', ')}${partialSuffix}` }
-      : { tone: 'neutral', text: `Beyanda: ${data.declaredList.join(', ')}` };
+      ? { tone: 'caution', text: `${lead}: ${data.declaredList.join(', ')}${partialSuffix}` }
+      : { tone: 'neutral', text: `${lead}: ${data.declaredList.join(', ')}` };
   }
 
   if (data.traceList.length > 0) {

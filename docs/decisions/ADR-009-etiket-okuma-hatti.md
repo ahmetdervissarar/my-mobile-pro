@@ -293,6 +293,41 @@ bekletiyordu. Aynı aday listesi OFF'un resmî toplu dökümünde de var.
   `claude-prompts.mjs`); `collect-reads.mjs` yanıtı ürün başlıklarından ayırır ve yalnız istemde adı
   geçen barkodları alır. İki farklı model ilkesi (Okuma 1 Claude, Okuma 2 Codex) değişmez.
 
+### 17. Gönüllünün barkodu fotoğrafta görünmese de kabul edilir (2026-12-23)
+- Neden: gönüllü sayfası barkodu telefonda okutuyor, fotoğrafını göndermiyordu; denetim ise
+  fotoğrafta barkod arıyordu. 100 ürünlük partide 33 ürün yalnız bu yüzden elendi. Fotoğrafından
+  barkod çözülebilen 58 üründen 56'sında gönüllünün numarası doğruydu; 2'sinde başka ürünün
+  fotoğrafı karışmıştı (gözle denetimde yakalanır).
+- Kural: ön yüz, içindekiler ve besin tablosu fotoğraflarının üçü de var, gözle aynı ürüne ait ve
+  hiçbirinde başka barkod yoksa ürün aday olur (`barkod-kabul.mts`). Aday `barcodeEvidence:
+  volunteer_entry` taşır; onay ekranı "barkod fotoğrafta görülmedi" uyarısı gösterir.
+- Kalan risk: numara elle yanlış yazılmış olabilir (sağlama basamağı çoğunu yakalar); son karar
+  onaylayandadır.
+- Gönüllü sayfası artık barkod fotoğrafını da gönderir; barkod elle yazıldıysa fotoğrafını ister ve
+  numaralar çelişirse göndermez. Bir yüz bile eksikse üç yüzü birden ister (yalnız besin tablosu
+  istenen 18 üründen hiçbiri alınamamıştı). İçindekiler fotoğrafı olmayan kayıt partiye konmaz.
+
+### 18. Gönüllüden istenmemiş yüz Open Food Facts fotoğrafıyla tamamlanır (2026-12-23)
+
+Proje sahibinin kararı: eski sayfa, OFF'ta kaydı olan üründe gönüllüden eksik yüz istemediği için o
+yüz OFF'tan alınır ("o zaman sen de git OFF'tan al eksik veriyi").
+
+- Yalnız OFF'taki **fotoğraf** alınır, topluluğun yazdığı metin alınmaz: metin etiketle karşılaştırılamaz.
+  Eksik 73 üründen 41'inin içindekiler fotoğrafı var; 32'sinin yalnız metni var ve yeniden çekilecek.
+- Fotoğraf iki bağımsız okumadan geçer. Kaynağı ve yüklenme tarihi atıfta durur; içindekiler OFF'tan
+  geldiyse gözlem zamanı en eski fotoğrafın tarihidir. Onay ekranı `photo_from_off` uyarısı gösterir.
+- OFF ön yüzü, o barkodun kaydıyla gönüllünün paketini karşılaştırmaya da yarar: aynı ürün değilse
+  ürün bekletilir (g3'te 2 ürün böyle yakalandı).
+- **Ölçüm (o1, 2026-12-23):** gönüllünün besin tablosu karesinde içindekilerin de göründüğü 17 üründe OFF'taki liste
+  gönüllünün güncel paketiyle karşılaştırıldı. 9'unda liste değişmişti; OFF fotoğrafı 2026'dan eski 13 üründen 9'u
+  farklı, 2026 tarihli 4 ürünün 4'ü aynıydı. Filiz boncuk makarnada (8690579048934) yeni pakete "hardal içerebilir" eklenmiş.
+  Örneklem küçüktür, oran genellenmez; ama eski OFF listesi güncel sayılamaz.
+- Bu yüzden gönüllünün karesinde okunur bir liste varsa OFF'un içindekiler fotoğrafı partiden çıkarılır; ikisi karıştırılmaz.
+- **Karar (proje sahibi, 2026-12-23):** içindekileri yalnız 2026'dan eski OFF fotoğrafında olan gönüllü ürünü depoya
+  alınmaz, yeniden çekilir (o1'de 11 ürün).
+- Araç: `scripts/label-pipeline/off-tamamla.mts`. Ürün kayıtları OFF'un resmî toplu dökümünden okunur;
+  ağdan yalnız fotoğraflar tek tek iner, sunucu reddederse durur.
+
 ## Açık kararlar
 
 1. Profile dört zorunlu alerjenin (kereviz, hardal, sülfit, acı bakla) eklenmesi. Risk

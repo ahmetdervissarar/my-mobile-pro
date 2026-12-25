@@ -54,13 +54,18 @@ const exported = new Set<string>(
 type Row = { id: string; barcode: string; requestedSlots: string[]; receivedSlots: string[]; createdAt: string; clientCreatedAt: string; abandonedAt: string | null; photoWarnings?: Record<string, string[]> };
 const all: Row[] = intakeDb.getAllSubmissionsForExport();
 const complete = all.filter((r) => !r.abandonedAt && r.requestedSlots.length > 0 && r.requestedSlots.every((s) => r.receivedSlots.includes(s)));
-const fresh = complete.filter((r) => !exported.has(r.id)).sort((x, y) => x.createdAt.localeCompare(y.createdAt));
+const waiting = complete.filter((r) => !exported.has(r.id)).sort((x, y) => x.createdAt.localeCompare(y.createdAt));
+// İçindekiler fotoğrafı istenmemiş eski kayıtlar depoya alınamaz (2026-12-23'te ölçüldü: 18'de 0);
+// partiye konmaz, aktarılmış da sayılmaz. Yeniden çekim için teyit listesine yazılır.
+const fresh = waiting.filter((r) => r.requestedSlots.includes('ingredients'));
+const withoutIngredients = waiting.filter((r) => !r.requestedSlots.includes('ingredients'));
 // Aynı barkodun birden çok tamamlanmış kaydı varsa partiye en yenisi girer; eskiler de aktarılmış sayılır.
 const latestByBarcode = new Map<string, Row>();
 for (const r of fresh) latestByBarcode.set(r.barcode, r);
 const selected = [...latestByBarcode.values()].slice(0, adet);
 
-console.log(`Gönüllü kaydı: ${all.length} | tamamlanmış: ${complete.length} | daha önce aktarılmış: ${complete.length - fresh.length} | bu partiye: ${selected.length}`);
+console.log(`Gönüllü kaydı: ${all.length} | tamamlanmış: ${complete.length} | daha önce aktarılmış: ${complete.length - waiting.length} | bu partiye: ${selected.length}`);
+if (withoutIngredients.length) console.log(`İçindekiler fotoğrafı olmayan, partiye konmayan: ${withoutIngredients.length}\n  ${withoutIngredients.map((r) => r.barcode).join(' ')}`);
 if (selected.length === 0) {
   console.log('DUR: aktarılacak yeni gönüllü kaydı yok.');
   process.exit(0);
@@ -111,6 +116,8 @@ for (const r of selected) {
     slotsInOrder.push(slot);
     for (const part of [2, 3]) if (r.receivedSlots.includes(`${slot}_${part}`)) slotsInOrder.push(`${slot}_${part}`);
   }
+  // Barkod fotoğrafı istenen yüzlerden değildir; varsa kanıt olarak en sona eklenir.
+  if (r.receivedSlots.includes('barcode')) slotsInOrder.push('barcode');
   for (const slot of slotsInOrder) {
     const [base, part] = slot.split('_');
     const src = photoFile(r.id, slot);

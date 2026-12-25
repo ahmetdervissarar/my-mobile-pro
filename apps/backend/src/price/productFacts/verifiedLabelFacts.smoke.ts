@@ -24,6 +24,7 @@ import type {
   LabelProductKindSource,
   VerifiedLabelProduct,
 } from '../../labelStore/types.js';
+import { productFactsToContentScoreInput } from './adapters.js';
 import type { ProductFacts } from './types.js';
 import {
   deriveNutriScoreFromLabel,
@@ -60,6 +61,7 @@ function verified(
     candidateId: 'aday-1',
     productKind: kind,
     productKindSource: kind === null ? null : (extra.kindSource ?? 'approver'),
+    manualFields: null,
     approvedBy: 'proje-sahibi',
     approvedAt: '2026-11-14T12:00:00.000Z',
     supersededAt: null,
@@ -709,6 +711,43 @@ for (const dataSource of ['beta_inference', 'label_unverified', 'rafskoru_verifi
   assert.deepEqual(merged.allergenInfo, base.allergenInfo);
   assert.deepEqual(merged.allergens, base.allergens);
   assert.equal(merged.allergenStatementText, 'Gluten içerir.');
+}
+
+// ── Etikette liste yok, içindekiler gıda adından (ADR-011) ────────────────
+{
+  const facts = (ingredientsText: string, extra: Partial<LabelFields> = {}) =>
+    productFactsFromVerifiedLabel(verified({ productName: ingredientsText, ingredientsText, ingredientsOrigin: 'food_name', ...extra })).facts;
+
+  const egg = facts('Yumurta');
+  assert.equal(egg.ingredientsOrigin, 'food_name');
+  assert.deepEqual(egg.allergenInfo, { dataStatus: 'present', declaredAllergens: ['en:eggs'], traceAllergens: [], source: 'label_food_name' });
+  assert.equal(egg.allergenStatementText, undefined, 'basılı olmayan cümle beyan gibi gösterilmez');
+  assert.deepEqual(facts('Buğday nişastası').allergenInfo?.declaredAllergens, ['en:gluten']);
+  assert.equal(facts('Buğday nişastası').allergenInfo?.partial, undefined);
+  assert.deepEqual(facts('İrmik (buğday)').allergenInfo?.declaredAllergens, ['en:gluten']);
+  const eggTrace = facts('Yumurta', { traceStatementText: 'İz miktarda gluten içerebilir.' });
+  assert.deepEqual(eggTrace.allergenInfo?.traceAllergens, ['en:gluten']);
+  assert.equal(eggTrace.allergenStatementText, 'İz miktarda gluten içerebilir.');
+  assert.equal(facts('Yumurta', { allergenStatementText: 'Un içerir.' }).allergenInfo?.partial, true, 'basılı cümle tam okunamadıysa kısmi kalır');
+  assert.equal(facts('Yumurta', { allergenStatementText: 'Gluten içermez.' }).allergenInfo?.dataStatus, 'unknown', 'olumsuz cümle fail-closed');
+
+  // Adı alerjen olmayan gıda: alerjen bilgisi "bilinmiyor" kalır, "yok" denmez.
+  const rice = facts('Pirinç');
+  assert.equal(rice.allergenInfo?.dataStatus, 'unknown');
+  assert.ok(rice.missingFields!.includes('allergens'));
+  assert.equal(productFactsToContentScoreInput(rice).ingredientsText, null, 'addan yazılan metin puana girmez');
+
+  // Basılı OFF listesi daha eski olsa da addan yazılan metinle değiştirilmez; ikisi birlikte taranır.
+  const merged = mergeVerifiedLabelIntoFacts(
+    offFacts({ ingredientsText: 'Yumurta, tuz', observedAt: '2020-01-01T00:00:00.000Z' }),
+    verified({ ingredientsText: 'Yumurta', ingredientsOrigin: 'food_name' }),
+  ).facts;
+  assert.equal(merged.ingredientsText, 'Yumurta, tuz');
+  assert.equal(merged.ingredientsOrigin, undefined);
+  assert.equal(merged.allergenCheckIngredientsText, 'Yumurta, tuz\nYumurta');
+  const filled = mergeVerifiedLabelIntoFacts(offFacts({ ingredientsText: null }), verified({ ingredientsText: 'Yumurta', ingredientsOrigin: 'food_name' })).facts;
+  assert.equal(filled.ingredientsText, 'Yumurta');
+  assert.equal(filled.ingredientsOrigin, 'food_name');
 }
 
 console.log('VERIFIED_LABEL_FACTS_SMOKE_OK');

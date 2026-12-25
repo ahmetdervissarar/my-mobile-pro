@@ -21,7 +21,7 @@
   const ADMIN_KEY_HEADER = 'x-intake-admin-key';
   const UNKNOWN_KIND = '__unknown__';
 
-  const SLOT_LABELS = { front: 'Ön yüz', ingredients: 'İçindekiler fotoğrafı', nutrition: 'Besin tablosu fotoğrafı' };
+  const SLOT_LABELS = { front: 'Ön yüz', ingredients: 'İçindekiler fotoğrafı', nutrition: 'Besin tablosu fotoğrafı', barcode: 'Barkod fotoğrafı' };
   const PHOTO_SOURCE_LABELS = {
     off_photo: 'OFF fotoğrafı',
     intake: 'Gönüllü / koordinatör fotoğrafı',
@@ -83,9 +83,9 @@
   }
 
   // ── Sekmeler ──────────────────────────────────────────────────────────────
-  // Üç sekme: gönüllü kayıtları, etiket onayı, gönüllüler (volunteers.js).
+  // Dört sekme: gönüllü kayıtları, etiket onayı, bekleyenler (held.js), gönüllüler (volunteers.js).
   // Seçim "admin-tab" olayıyla duyurulur; diğer betikler kendi sekmesini yükler.
-  const TABS = { intake: 'Intake', labels: 'Labels', volunteers: 'Volunteers' };
+  const TABS = { intake: 'Intake', labels: 'Labels', held: 'Held', volunteers: 'Volunteers' };
   function selectTab(name) {
     for (const [key, suffix] of Object.entries(TABS)) {
       const active = key === name;
@@ -206,7 +206,7 @@
 
     view.innerHTML = `
       <button class="secondary" data-back>← Listeye dön</button>
-      <h2>${escapeHtml(readValue(first, 'productName') || readValue(second, 'productName') || 'Adsız aday')} <span class="hint">· ${escapeHtml(candidate.barcode)}</span></h2>
+      <h2>${escapeHtml(readValue(candidate.humanEntry, 'productName') || readValue(first, 'productName') || readValue(second, 'productName') || 'Adsız aday')} <span class="hint">· ${escapeHtml(candidate.barcode)}</span></h2>
       <p class="hint">
         Durum: <strong>${escapeHtml(STATUS_LABELS[candidate.status] || candidate.status)}</strong> ·
         Kaynak: ${escapeHtml(PHOTO_SOURCE_LABELS[candidate.photoSource] || candidate.photoSource)} · Etiketin görüldüğü tarih: ${escapeHtml(formatDateTime(candidate.observedAt))}<br />
@@ -233,6 +233,7 @@
     return `<div class="decision">
       <p><strong>${escapeHtml(STATUS_LABELS[candidate.status])}</strong> — ${escapeHtml(candidate.decidedBy || '?')}, ${escapeHtml(formatDateTime(candidate.decidedAt))}</p>
       ${candidate.rejectionReason ? `<p>Neden: ${escapeHtml(candidate.rejectionReason)}</p>` : ''}
+      ${candidate.humanEntry ? '<p>Bilgileri "Bekleyenler" ekranında elle tamamlandı.</p>' : ''}
       <p class="hint">Karar verilmiş aday değiştirilemez. Yeni fotoğraf yeni aday açar.</p>
     </div>`;
   }
@@ -314,7 +315,9 @@
       const differing = isDiffering(detail, field.key);
       const a = readValue(first, field.key);
       const b = readValue(second, field.key);
-      const value = escapeHtml(initialValue(a, differing));
+      const suggested = field.key === 'ingredientsText' ? detail.foodNameIngredients : null;
+      const suggestedLang = field.key === 'ingredientsLang' && detail.foodNameIngredients ? 'tr' : null;
+      const value = escapeHtml(suggested || suggestedLang || initialValue(a, differing));
       const input = field.multiline
         ? `<textarea id="f-${field.key}" rows="${field.key === 'ingredientsText' ? 6 : 2}">${value}</textarea>`
         : `<input id="f-${field.key}" type="text" value="${value}" />`;
@@ -384,6 +387,10 @@
           : 'İçindekiler listesini fotoğrafla <strong>kelime kelime</strong> karşılaştırdım.'}</label>
       </div>
 
+      <div id="noListCheckRow" class="check-row" hidden>
+        <label class="inline"><input type="checkbox" id="noIngredientsListChecked" /> Etiketin <strong>bütün yüzlerine</strong> baktım; içindekiler listesi yok. İçindekiler etiketteki ürün adından yazıldı.</label>
+      </div>
+
       <label for="approvedBy">Onaylayan</label>
       <input id="approvedBy" type="text" maxlength="60" />
 
@@ -446,15 +453,23 @@
     });
 
     const updateIngredientsCheck = () => {
-      const hasIngredients = el('f-ingredientsText').value.trim().length > 0;
-      el('ingredientsCheckRow').hidden = !hasIngredients;
-      if (!hasIngredients) el('ingredientsChecked').checked = false;
+      const fromName = isFromFoodName(detail);
+      const needsCompare = !fromName && el('f-ingredientsText').value.trim().length > 0;
+      el('ingredientsCheckRow').hidden = !needsCompare;
+      if (!needsCompare) el('ingredientsChecked').checked = false;
+      el('noListCheckRow').hidden = !fromName;
+      if (!fromName) el('noIngredientsListChecked').checked = false;
     };
     el('f-ingredientsText').addEventListener('input', updateIngredientsCheck);
     updateIngredientsCheck();
 
     el('approveBtn').addEventListener('click', () => void submitApprove(detail));
     el('rejectBtn').addEventListener('click', () => void submitReject(detail));
+  }
+
+  /** İçindekiler kutusu hâlâ etiketteki addan gelen öneriyi mi taşıyor (ADR-011)? Değiştirilirse basılı liste sayılır. */
+  function isFromFoodName(detail) {
+    return Boolean(detail.foodNameIngredients) && el('f-ingredientsText').value.trim() === detail.foodNameIngredients;
   }
 
   function textOrNull(value) {
@@ -478,6 +493,7 @@
 
     const fields = {};
     for (const field of TEXT_FIELDS) fields[field.key] = textOrNull(el(`f-${field.key}`).value);
+    if (isFromFoodName(detail)) fields.ingredientsOrigin = 'food_name';
 
     if (el('noNutrition').checked) {
       fields.nutritionPer100 = null;
@@ -499,7 +515,10 @@
       const fields = collectFields(detail);
       const kindValue = el('productKind').value;
       if (!kindValue) throw new Error('Ürün türünü seçin ("Bilinmiyor" da seçilebilir).');
-      if (fields.ingredientsText && !el('ingredientsChecked').checked) {
+      if (fields.ingredientsOrigin && !el('noIngredientsListChecked').checked) {
+        throw new Error('Etiketin bütün yüzlerine baktığınızı ve içindekiler listesi olmadığını işaretleyin.');
+      }
+      if (fields.ingredientsText && !fields.ingredientsOrigin && !el('ingredientsChecked').checked) {
         throw new Error('İçindekiler listesini fotoğrafla karşılaştırdığınızı işaretleyin.');
       }
       const approvedBy = textOrNull(el('approvedBy').value);
@@ -514,6 +533,7 @@
           fields,
           productKind: kindValue === UNKNOWN_KIND ? null : kindValue,
           ingredientsChecked: el('ingredientsChecked').checked,
+          noIngredientsListChecked: el('noIngredientsListChecked').checked,
         }),
       });
       const body = await response.json().catch(() => ({}));
@@ -561,9 +581,16 @@
     setTimeout(() => message.remove(), 6000);
   }
 
+  // Bekleyenler sekmesi (held.js) aynı alan adlarını ve yardımcıları kullanır; ikinci kopya tutulmaz.
+  window.RafLabelForm = {
+    APPROVER_STORAGE_KEY, NUTRIENTS, SLOT_LABELS, TEXT_FIELDS, UNKNOWN_KIND,
+    escapeHtml, formatDateTime, labelFetch, loadMetaOnce, parseNumber, textOrNull,
+  };
+
   document.addEventListener('DOMContentLoaded', () => {
     el('tabBtnIntake').addEventListener('click', () => selectTab('intake'));
     el('tabBtnLabels').addEventListener('click', () => selectTab('labels'));
+    el('tabBtnHeld').addEventListener('click', () => selectTab('held'));
     el('tabBtnVolunteers').addEventListener('click', () => selectTab('volunteers'));
     el('labelStatusFilter').addEventListener('change', () => void loadList());
   });

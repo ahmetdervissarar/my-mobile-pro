@@ -301,7 +301,8 @@ export type ProductFactsConfidence = 'low' | 'medium' | 'high';
 export type ProductFactsAllergenDataStatus = 'present' | 'unknown';
 
 /** label_statement: insan onaylı etiket / üretici kataloğu kaydındaki alerjen beyanı (backend labelAllergenStatement.ts). */
-export type ProductFactsAllergenInfoSource = 'off_structured' | 'label_statement' | 'none';
+/** label_food_name: etikette liste yok; alerjen etikette basılı gıda adının kendisi (ör. yumurta), insan onaylı (ADR-011). */
+export type ProductFactsAllergenInfoSource = 'off_structured' | 'label_statement' | 'label_food_name' | 'none';
 
 export interface ProductFactsAllergenInfo {
   dataStatus: ProductFactsAllergenDataStatus;
@@ -347,6 +348,12 @@ export interface ProductFacts {
   novaGroup?: ProductFactsNovaGroup | null;
   trafficLight?: ProductFactsTrafficLight | null;
   ingredientsText?: string | null;
+  /**
+   * 'food_name': etikette içindekiler listesi yok; ingredientsText etiketteki gıda
+   * adından yazıldı (ADR-011). Ekran bunu açıkça söyler; puana girmez. Yoksa
+   * metin basılı bir listeden gelir. Mobil ve backend aynı sözleşme.
+   */
+  ingredientsOrigin?: 'food_name';
   /**
    * Alerjen kontrolünün taraması gereken içindekiler metni (ADR-009 §12).
    * Yalnız OFF ile insan onaylı etiketin içindekiler metinleri farklıysa

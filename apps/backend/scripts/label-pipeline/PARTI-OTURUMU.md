@@ -54,7 +54,8 @@ Komutlar `apps/backend` klasöründen çalışır. `<B>` = açık parti klasör�
 (`_Son güncelleme_` satırını güncelle):
 - **Okunan değerden emin değilim:** içindekiler/alerjen/eser alanı iki okumada farklı **ve** okuyucu
   notu belirsizlik bildiriyor; besin tablosu kaymış; iki fotoğraf farklı ürün.
-- **İçindekiler okunamadı:** gıda ürünü, iki okumadan en az birinde içindekiler yok.
+- **İçindekiler okunamadı:** gıda ürünü, iki okumadan en az birinde içindekiler yok. (İstisna:
+  etiketinde liste olmayan tek maddeli gıda — yumurta, pirinç, su… — aday olur; koşullar ADR-011.)
 - **Aday oluşmadı:** `codex-ozet.md`de `icerik-yok`, `barkod-farkli`, `dosya-yok` olanlar
   (sade su hariç; "listeye almadıklarım" satırına yaz).
 - Gıda dışı ürünleri (kozmetik, temizlik, hayvan maması) "gıda dışı seçilmeli" notuyla yaz ve

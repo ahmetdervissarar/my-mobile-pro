@@ -10,7 +10,7 @@
 // codex : data/label-store/codex-is.json yazılır. Barkod verilmezse partideki bütün
 //         ürünler (Codex okuması henüz olmayanlar) alınır.
 // claude: data/label-store/claude-is.json yazılır. Codex okumasında içindekiler VEYA
-//         en az bir besin değeri olan, fotoğraftaki barkodu klasör barkoduyla
+//         en az bir besin değeri olan ya da listesi hiç görünmeyip adı okunan (ADR-011), fotoğraftaki barkodu klasör barkoduyla
 //         çelişmeyen ve henüz Okuma 1'i olmayan ürünler alınır.
 // Codex sonuçları <parti>/reads-codex/<barkod>-2.json dosyalarına yazılır.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -33,7 +33,8 @@ const skipped = [];
 
 for (const entry of manifest) {
   const bc = entry.barcode;
-  const photos = entry.photos.map((p) => p.localPath);
+  // Aynı fotoğraf iki bölümü birden gösteriyorsa manifest'te iki kez yazılır; okuyucuya bir kez verilir.
+  const photos = [...new Set(entry.photos.map((p) => p.localPath))];
   if (mode === 'codex') {
     // Codex'e varsa küçültülmüş kopya verilir (<barkod>/codex/<ad>, shrink-photos.ps1; ADR-009 §16).
     // Claude asıl fotoğrafı okur.
@@ -51,7 +52,11 @@ for (const entry of manifest) {
   let c;
   try { c = JSON.parse(readFileSync(cPath, 'utf8')); } catch { skipped.push(`${bc}: Codex dosyası okunamadı`); continue; }
   const f = c.fields ?? {};
-  if (!f.ingredientsText && !hasNumber(f.nutritionPer100)) { skipped.push(`${bc}: okunacak içerik yok`); continue; }
+  // Etikette içindekiler listesi hiç yoksa (pirinç, yumurta, su…) ürün adı okunduysa ikinci okuma yine
+  // gerekir: liste "okunamadı" değil "görünmüyor" olmalı (ADR-011).
+  const listUnreadable = (c.unreadableFields ?? []).some((u) => String(u).startsWith('ingredientsText'));
+  const nameOnly = !!f.productName && !listUnreadable;
+  if (!f.ingredientsText && !hasNumber(f.nutritionPer100) && !nameOnly) { skipped.push(`${bc}: okunacak içerik yok`); continue; }
   if (c.barcodeDigits && !sameBarcode(c.barcodeDigits, bc)) { skipped.push(`${bc}: fotoğraftaki barkod farklı (${c.barcodeDigits})`); continue; }
   if (existsSync(join(batchDir, 'reads', `${bc}-1.json`))) { skipped.push(`${bc}: Okuma 1 zaten var`); continue; }
   products.push({ barcode: bc, photos });

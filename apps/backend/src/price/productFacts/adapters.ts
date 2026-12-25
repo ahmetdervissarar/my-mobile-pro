@@ -46,14 +46,19 @@ export function productFactsToHealthScoreInput(facts: ProductFacts): HealthScore
   };
 }
 
+function printedIngredientsText(facts: ProductFacts): string | null {
+  return facts.ingredientsOrigin === 'food_name' ? null : (facts.ingredientsText ?? null);
+}
+
 export function productFactsToContentScoreInput(facts: ProductFacts): ContentScoreInput {
   return {
     productName: facts.productName ?? undefined,
-    ingredientsText: facts.ingredientsText ?? null,
+    // Etiketteki addan yazilan metin basili liste degildir; puana girmez (ADR-011).
+    ingredientsText: printedIngredientsText(facts),
     additives: facts.additives ?? null,
     additiveRiskLevel: getAdditiveRiskLevel(facts.additives),
     allergenDataStatus: getAllergenDataStatus(facts),
-    hasPalmOil: hasPalmOil(facts.ingredientsText),
+    hasPalmOil: hasPalmOil(printedIngredientsText(facts)),
     isUltraProcessedHint: facts.novaGroup === 4 ? true : null,
   };
 }

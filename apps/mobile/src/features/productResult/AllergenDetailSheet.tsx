@@ -108,7 +108,9 @@ export function AllergenDetailSheet({ visible, onClose, data, sourceText, observ
             </View>
           ) : (
             <View style={{ gap: spacing.xs }}>
-              <Text style={{ fontSize: 12, fontWeight: '700', color: colors.muted }}>BEYAN EDİLEN ALERJENLER</Text>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: colors.muted }}>
+                {data.declaredFromFoodName ? 'ETİKETTEKİ ADA GÖRE ALERJENLER' : 'BEYAN EDİLEN ALERJENLER'}
+              </Text>
               <Text style={{ fontSize: 14, color: colors.ink }}>
                 {data.declaredList.length > 0 ? data.declaredList.join(', ') : 'Yok'}
               </Text>
@@ -122,6 +124,12 @@ export function AllergenDetailSheet({ visible, onClose, data, sourceText, observ
               ) : null}
             </View>
           )}
+
+          {data.declaredFromFoodName ? (
+            <Text style={{ fontSize: 12.5, color: colors.muted }}>
+              Bu ürünün etiketinde içindekiler listesi yok. Alerjen, etiketteki ürün adından alındı. Ambalajı yine de kontrol edin.
+            </Text>
+          ) : null}
 
           {data.statementText ? (
             <View style={{ gap: spacing.xs }}>

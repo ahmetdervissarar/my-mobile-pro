@@ -49,7 +49,8 @@ if (existsSync(teyitPath)) {
       if (a.startsWith('içindekiler')) prev.slots.add('ingredients');
       else if (a.startsWith('besin')) prev.slots.add('nutrition');
       else if (a.startsWith('ön yüz')) prev.slots.add('front');
-      // "barkod": araç barkodu zaten okuyor; ayrıca fotoğraf istenmez.
+      // "barkod": gönüllü sayfası barkod fotoğrafını her üründe zaten gönderir.
+      // Hangi yüz yazılırsa yazılsın araç üç yüzü birden ister (src/intake/lookup.ts).
     }
     // Not: ürün adını içermeyen "sorun" sütunu (son sütundan bir önceki).
     const problem = cells.length >= 5 ? cells[cells.length - 2] : '';
@@ -142,7 +143,40 @@ let pendingCount = 0;
 let resolvedByVolunteer = 0;
 let missingData = 0;
 
+// "Bekleyenler" ekranı (ADR-012): onaylanan ürün yeniden istenmez. Listeden ÇIKARILAN ürün ise üç
+// yüzüyle yeniden istenir (proje sahibi kararı, 2026-12-23), çıkarılmasından sonra yeni çekimi aday
+// olana ya da ürün listeye geri alınana kadar.
+const heldOpen = new Set<string>(db.listHeldProducts('open').map((h: any) => h.barcode));
+const heldDone = new Set<string>(db.listHeldProducts('approved').map((h: any) => h.barcode).filter((bc: string) => !heldOpen.has(bc)));
+const heldRetake = new Map<string, string>();
+for (const h of db.listHeldProducts('closed')) {
+  // Yeni partiyle aday olduğu için betiğin kapattığı kayıt aşağıdaki olağan yoldan değerlendirilir.
+  if (h.decidedBy === 'parti-aktarimi' || heldOpen.has(h.barcode) || heldDone.has(h.barcode)) continue;
+  const closedMs = Date.parse(h.decidedAt);
+  const solved =
+    (byBarcode.get(h.barcode) ?? []).some((c: any) => Date.parse(c.createdAt) > closedMs) ||
+    Date.parse(db.getCurrentVerified(h.barcode)?.approvedAt ?? '') > closedMs;
+  if (!solved && !(Date.parse(heldRetake.get(h.barcode) ?? '') >= closedMs)) heldRetake.set(h.barcode, h.decidedAt);
+}
+let settledByHand = 0;
+
+for (const [bc, closedAt] of heldRetake) {
+  products[bc] = {
+    status: 'teyit',
+    neededSlots: ['front', 'ingredients', 'nutrition'],
+    reyon: reyonFor(bc),
+    note: 'Bilgileri eksik kaldı; ürün baştan çekilecek',
+    // Bu andan önceki gönderim "zaten toplandı" sayılmaz.
+    retakeAfter: closedAt,
+  };
+}
+
 for (const [bc, t] of teyit) {
+  if (heldRetake.has(bc)) continue;
+  if (heldDone.has(bc)) {
+    settledByHand += 1;
+    continue;
+  }
   // Teyit ürününün gönüllü çekimi zaten okunup aday olduysa yeniden istenmez — teyit satırı
   // bir gönüllü partisini anıyorsa yalnız ondan daha yeni partiden gelen aday çözer.
   const resolves = (c: any) => {
@@ -194,5 +228,5 @@ renameSync(tmp, outPath);
 const reyonCounts: Record<string, number> = {};
 for (const n of Object.values(products)) reyonCounts[n.reyon] = (reyonCounts[n.reyon] ?? 0) + 1;
 console.log(`Yazıldı: ${outPath}`);
-console.log(`Ürün: ${Object.keys(products).length} | teyit: ${teyitCount} | onay bekliyor: ${pendingCount} | okundu ama içindekiler/besin yok: ${missingData} | gönüllü çekimiyle çözülmüş teyit: ${resolvedByVolunteer}`);
+console.log(`Ürün: ${Object.keys(products).length} | teyit: ${teyitCount} | onay bekliyor: ${pendingCount} | okundu ama içindekiler/besin yok: ${missingData} | gönüllü çekimiyle çözülmüş teyit: ${resolvedByVolunteer} | bekleyenler ekranında onaylanmış: ${settledByHand} | listeden çıkarılıp yeniden istenen: ${heldRetake.size}`);
 console.log('Reyon:', Object.entries(reyonCounts).sort((x, y) => y[1] - x[1]).map(([k, v]) => `${k} ${v}`).join(', '));

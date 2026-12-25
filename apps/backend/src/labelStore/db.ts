@@ -25,10 +25,18 @@ import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 import { INTAKE_MIN_NODE_VERSION, isVersionAtLeast } from '../intake/db.js';
+import { compareLabelReads } from './compareReads.js';
 import { isValidGtin } from '../tools/offTurkey/normalize.js';
 import type {
+  LabelBarcodeEvidence,
   ApproveCandidateInput,
+  ApproveHeldInput,
   CreateCandidateInput,
+  CreateHeldProductInput,
+  HeldDraft,
+  HeldPhoto,
+  HeldProduct,
+  HeldProductStatus,
   LabelCandidate,
   LabelCandidateStatus,
   LabelFields,
@@ -67,7 +75,7 @@ export class LabelCandidateNotFoundError extends Error {
 }
 
 const PHOTO_SOURCES: readonly LabelPhotoSource[] = ['off_photo', 'intake', 'user_app', 'manufacturer_catalog', 'retailer_listing'];
-const PHOTO_SLOTS: readonly LabelPhotoSlot[] = ['front', 'ingredients', 'nutrition'];
+const PHOTO_SLOTS: readonly LabelPhotoSlot[] = ['front', 'ingredients', 'nutrition', 'barcode'];
 const PHOTO_SOURCE_SQL_LIST = PHOTO_SOURCES.map((source) => `'${source}'`).join(', ');
 const READER_KINDS: readonly LabelReaderKind[] = ['desktop_session', 'api', 'pdf_text', 'listing_text'];
 const PRODUCT_KINDS: readonly LabelProductKind[] = [
@@ -81,6 +89,8 @@ const PRODUCT_KINDS: readonly LabelProductKind[] = [
   'alcoholic_beverage',
   'non_food',
 ];
+
+const HELD_KINDS = ['decision', 'missing', 'barcode', 'new'] as const;
 
 export const LABEL_TEXT_FIELD_KEYS = [
   'productName',
@@ -138,6 +148,14 @@ function sanitizeProductKind(input: unknown, fieldName: string): LabelProductKin
     throw new LabelStoreValidationError(`${fieldName} geçersiz.`);
   }
   return input as LabelProductKind;
+}
+
+function sanitizeBarcodeEvidence(input: unknown, photoSource: LabelPhotoSource): LabelBarcodeEvidence | null {
+  if (input === null || input === undefined) return null;
+  if (input !== 'volunteer_entry' || photoSource !== 'intake') {
+    throw new LabelStoreValidationError('barcodeEvidence geçersiz (yalnız gönüllü kaydında "volunteer_entry").');
+  }
+  return input;
 }
 
 function sanitizePhotos(input: unknown): LabelPhotoRef[] {
@@ -207,13 +225,29 @@ function sanitizeFields(input: unknown): LabelFields {
     text[key] = value;
   }
 
-  return { ...text, nutritionPer100: sanitizeNutrition(input.nutritionPer100) };
+  const origin = input.ingredientsOrigin ?? null;
+  if (origin !== null && origin !== 'food_name') throw new LabelStoreValidationError('fields.ingredientsOrigin geçersiz.');
+  if (origin === 'food_name' && text.ingredientsText === null) {
+    throw new LabelStoreValidationError('fields.ingredientsOrigin içindekiler metni olmadan verilemez.');
+  }
+
+  return {
+    ...text,
+    ...(origin === 'food_name' ? { ingredientsOrigin: origin } : {}),
+    nutritionPer100: sanitizeNutrition(input.nutritionPer100),
+  };
 }
 
-function sanitizeRead(input: unknown): LabelRead {
+/** READER_KINDS yalnız makine okumalarıdır; elle giriş (ADR-012) okuma yerine geçemez. */
+function sanitizeRead(input: unknown, humanEntry = false): LabelRead {
   if (!isPlainObject(input)) throw new LabelStoreValidationError('Okuma nesne olmalı.');
-  if (!READER_KINDS.includes(input.reader as LabelReaderKind)) {
+  if (humanEntry ? input.reader !== 'human_entry' : !READER_KINDS.includes(input.reader as LabelReaderKind)) {
     throw new LabelStoreValidationError('Okuma: reader geçersiz.');
+  }
+
+  // Okuma yalnız görüneni aktarır; addan doldurma onay adımına aittir (ADR-011).
+  if (!humanEntry && isPlainObject(input.fields) && (input.fields.ingredientsOrigin ?? null) !== null) {
+    throw new LabelStoreValidationError('Okuma: ingredientsOrigin okumada bulunamaz.');
   }
 
   const model = input.model ?? null;
@@ -323,15 +357,46 @@ export function initLabelStoreDb(path: string): void {
     );
     CREATE UNIQUE INDEX IF NOT EXISTS idx_verified_label_current
       ON verified_label_products(barcode) WHERE superseded_at IS NULL;
+
+    CREATE TABLE IF NOT EXISTS held_products (
+      id TEXT PRIMARY KEY,
+      source_key TEXT NOT NULL UNIQUE,
+      barcode TEXT NOT NULL,
+      batch TEXT NOT NULL,
+      title TEXT,
+      kind TEXT NOT NULL,
+      reason TEXT NOT NULL,
+      needed TEXT,
+      photo_source TEXT NOT NULL,
+      photos TEXT NOT NULL,
+      declared_product_kind TEXT,
+      barcode_evidence TEXT,
+      first_read TEXT,
+      second_read TEXT,
+      draft TEXT,
+      status TEXT NOT NULL CHECK (status IN ('open', 'approved', 'closed')),
+      decided_by TEXT,
+      decided_at TEXT,
+      close_reason TEXT,
+      candidate_id TEXT REFERENCES label_candidates(id),
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_held_products_status ON held_products(status);
+    CREATE INDEX IF NOT EXISTS idx_held_products_barcode ON held_products(barcode);
   `);
 
   // Hafif şema göçü (İş 1.3c): ürün türü sütunları sonradan eklendi. CREATE
   // TABLE IF NOT EXISTS mevcut tabloya sütun eklemez; eksikse ALTER TABLE ile
   // eklenir. Eski satırlarda değer NULL kalır (tür bilinmiyor).
   addColumnIfMissing(instance, 'label_candidates', 'declared_product_kind');
+  addColumnIfMissing(instance, 'label_candidates', 'barcode_evidence');
   addColumnIfMissing(instance, 'verified_label_products', 'product_kind');
   addColumnIfMissing(instance, 'verified_label_products', 'product_kind_source');
   widenPhotoSourceCheckIfNeeded(instance);
+  // Elle giriş (ADR-012). Tablo yeniden kurulumundan SONRA eklenir; eski satırlarda NULL kalır.
+  addColumnIfMissing(instance, 'label_candidates', 'human_entry');
+  addColumnIfMissing(instance, 'verified_label_products', 'manual_fields');
 
   db = instance;
   verifiedRevision += 1;
@@ -374,7 +439,9 @@ function widenPhotoSourceCheckIfNeeded(instance: DatabaseSync): void {
           rejection_reason TEXT,
           created_at TEXT NOT NULL,
           updated_at TEXT NOT NULL,
-          declared_product_kind TEXT
+          declared_product_kind TEXT,
+          barcode_evidence TEXT,
+          human_entry TEXT
         );
         INSERT INTO label_candidates_new (${columnList}) SELECT ${columnList} FROM label_candidates;
         DROP TABLE label_candidates;
@@ -459,10 +526,12 @@ function rowToCandidate(row: Record<string, unknown>): LabelCandidate {
     photos: JSON.parse(row.photos as string) as LabelPhotoRef[],
     observedAt: row.observed_at as string,
     declaredProductKind: (row.declared_product_kind as LabelProductKind | null) ?? null,
+    barcodeEvidence: (row.barcode_evidence as LabelBarcodeEvidence | null) ?? null,
     status: row.status as LabelCandidateStatus,
     extractRead: parseJsonOrNull<LabelRead>(row.extract_read),
     verifyRead: parseJsonOrNull<LabelRead>(row.verify_read),
     differingFields: parseJsonOrNull<string[]>(row.differing_fields),
+    humanEntry: parseJsonOrNull<LabelRead>(row.human_entry),
     decidedBy: (row.decided_by as string | null) ?? null,
     decidedAt: (row.decided_at as string | null) ?? null,
     rejectionReason: (row.rejection_reason as string | null) ?? null,
@@ -482,6 +551,7 @@ function rowToVerified(row: Record<string, unknown>): VerifiedLabelProduct {
     candidateId: row.candidate_id as string,
     productKind: (row.product_kind as LabelProductKind | null) ?? null,
     productKindSource: (row.product_kind_source as LabelProductKindSource | null) ?? null,
+    manualFields: parseJsonOrNull<string[]>(row.manual_fields),
     approvedBy: row.approved_by as string,
     approvedAt: row.approved_at as string,
     supersededAt: (row.superseded_at as string | null) ?? null,
@@ -501,6 +571,7 @@ export function createCandidate(input: CreateCandidateInput): LabelCandidate {
   const photos = sanitizePhotos(input.photos);
   const observedAt = assertIsoTimestamp(input.observedAt, 'observedAt');
   const declaredProductKind = sanitizeProductKind(input.declaredProductKind, 'declaredProductKind');
+  const barcodeEvidence = sanitizeBarcodeEvidence(input.barcodeEvidence, input.photoSource);
 
   const id = randomUUID();
   const now = new Date().toISOString();
@@ -508,10 +579,10 @@ export function createCandidate(input: CreateCandidateInput): LabelCandidate {
   requireDb()
     .prepare(
       `INSERT INTO label_candidates
-         (id, barcode, photo_source, photos, observed_at, declared_product_kind, status, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, 'awaiting_read', ?, ?)`,
+         (id, barcode, photo_source, photos, observed_at, declared_product_kind, barcode_evidence, status, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'awaiting_read', ?, ?)`,
     )
-    .run(id, input.barcode, input.photoSource, JSON.stringify(photos), observedAt, declaredProductKind, now, now);
+    .run(id, input.barcode, input.photoSource, JSON.stringify(photos), observedAt, declaredProductKind, barcodeEvidence, now, now);
 
   return getCandidate(id)!;
 }
@@ -655,48 +726,54 @@ export function approveCandidate(id: string, input: ApproveCandidateInput): Veri
   const productKindSource: LabelProductKindSource | null =
     productKind === null ? null : approverSetKind ? 'approver' : 'user_declared';
 
+  return inTransaction(requireDb(), () => writeVerified(candidate, { fields, productKind, productKindSource, approvedBy, manualFields: null }));
+}
+
+/** Yeni onaylı sürümü yazar ve adayı kapatır. Yalnız açık bir işlem (transaction) içinde çağrılır. */
+function writeVerified(
+  candidate: LabelCandidate,
+  input: Pick<VerifiedLabelProduct, 'fields' | 'productKind' | 'productKindSource' | 'approvedBy' | 'manualFields'>,
+): VerifiedLabelProduct {
   const database = requireDb();
   const now = new Date().toISOString();
+  database
+    .prepare('UPDATE verified_label_products SET superseded_at = ? WHERE barcode = ? AND superseded_at IS NULL')
+    .run(now, candidate.barcode);
 
-  return inTransaction(database, () => {
-    database
-      .prepare('UPDATE verified_label_products SET superseded_at = ? WHERE barcode = ? AND superseded_at IS NULL')
-      .run(now, candidate.barcode);
+  const versionRow = database
+    .prepare('SELECT COALESCE(MAX(version), 0) + 1 AS next FROM verified_label_products WHERE barcode = ?')
+    .get(candidate.barcode) as { next: number };
 
-    const versionRow = database
-      .prepare('SELECT COALESCE(MAX(version), 0) + 1 AS next FROM verified_label_products WHERE barcode = ?')
-      .get(candidate.barcode) as { next: number };
+  database
+    .prepare(
+      `INSERT INTO verified_label_products
+         (barcode, version, fields, observed_at, photos, photo_source, candidate_id,
+          product_kind, product_kind_source, manual_fields, approved_by, approved_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .run(
+      candidate.barcode,
+      versionRow.next,
+      JSON.stringify(input.fields),
+      candidate.observedAt,
+      JSON.stringify(candidate.photos),
+      candidate.photoSource,
+      candidate.id,
+      input.productKind,
+      input.productKindSource,
+      input.manualFields === null ? null : JSON.stringify(input.manualFields),
+      input.approvedBy,
+      now,
+    );
 
-    database
-      .prepare(
-        `INSERT INTO verified_label_products
-           (barcode, version, fields, observed_at, photos, photo_source, candidate_id,
-            product_kind, product_kind_source, approved_by, approved_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      )
-      .run(
-        candidate.barcode,
-        versionRow.next,
-        JSON.stringify(fields),
-        candidate.observedAt,
-        JSON.stringify(candidate.photos),
-        candidate.photoSource,
-        candidate.id,
-        productKind,
-        productKindSource,
-        approvedBy,
-        now,
-      );
+  database
+    .prepare(
+      `UPDATE label_candidates SET status = 'approved', decided_by = ?, decided_at = ?, updated_at = ? WHERE id = ?`,
+    )
+    .run(input.approvedBy, now, now, candidate.id);
 
-    database
-      .prepare(
-        `UPDATE label_candidates SET status = 'approved', decided_by = ?, decided_at = ?, updated_at = ? WHERE id = ?`,
-      )
-      .run(approvedBy, now, now, id);
-
-    verifiedRevision += 1;
-    return getCurrentVerified(candidate.barcode)!;
-  });
+  verifiedRevision += 1;
+  return getCurrentVerified(candidate.barcode)!;
 }
 
 /** İnsan reddi: son durumda olmayan her aday reddedilebilir. Doğrulanmış kayıt oluşmaz. */
@@ -750,4 +827,214 @@ export function getVerifiedHistory(barcode: string): VerifiedLabelProduct[] {
     .prepare('SELECT * FROM verified_label_products WHERE barcode = ? ORDER BY version ASC')
     .all(barcode);
   return rows.map((row) => rowToVerified(row as Record<string, unknown>));
+}
+
+// ── Bekleyen ürünler (ADR-012) ───────────────────────────────────────────
+// Depoya aday olarak alınmamış, insanın tamamlayacağı kayıtlar. Hiçbir ekran,
+// puan ya da alerjen değerlendirmesi bu tabloyu okumaz; yalnız onayla çıkar.
+
+export class HeldProductNotFoundError extends Error {}
+export class HeldProductStateError extends Error {}
+
+function rowToHeld(row: Record<string, unknown>): HeldProduct {
+  return {
+    id: row.id as string,
+    sourceKey: row.source_key as string,
+    barcode: row.barcode as string,
+    batch: row.batch as string,
+    title: (row.title as string | null) ?? null,
+    kind: row.kind as HeldProduct['kind'],
+    reason: row.reason as string,
+    needed: (row.needed as string | null) ?? null,
+    photoSource: row.photo_source as LabelPhotoSource,
+    photos: JSON.parse(row.photos as string) as HeldPhoto[],
+    declaredProductKind: (row.declared_product_kind as LabelProductKind | null) ?? null,
+    barcodeEvidence: (row.barcode_evidence as LabelBarcodeEvidence | null) ?? null,
+    firstRead: parseJsonOrNull<LabelRead>(row.first_read),
+    secondRead: parseJsonOrNull<LabelRead>(row.second_read),
+    draft: parseJsonOrNull<HeldDraft>(row.draft),
+    status: row.status as HeldProductStatus,
+    decidedBy: (row.decided_by as string | null) ?? null,
+    decidedAt: (row.decided_at as string | null) ?? null,
+    closeReason: (row.close_reason as string | null) ?? null,
+    candidateId: (row.candidate_id as string | null) ?? null,
+    createdAt: row.created_at as string,
+    updatedAt: row.updated_at as string,
+  };
+}
+
+function sanitizeHeldPhotos(photos: HeldPhoto[]): HeldPhoto[] {
+  const ids = new Set<string>();
+  return photos.map((photo, index) => {
+    if (photo.slot !== null && !PHOTO_SLOTS.includes(photo.slot)) throw new LabelStoreValidationError(`photos[${index}].slot geçersiz.`);
+    if (ids.has(photo.id)) throw new LabelStoreValidationError('Fotoğraf kimliği yineleniyor.');
+    ids.add(assertNonEmptyText(photo.id, `photos[${index}].id`));
+    return {
+      id: photo.id,
+      slot: photo.slot,
+      ref: assertNonEmptyText(photo.ref, `photos[${index}].ref`),
+      attribution: photo.attribution,
+      takenAt: assertIsoTimestamp(photo.takenAt, `photos[${index}].takenAt`),
+      origin: photo.origin,
+    };
+  });
+}
+
+/** Aynı sourceKey ikinci kez eklenmez; var olan kayıt değişmeden döner. */
+export function createHeldProduct(input: CreateHeldProductInput): { created: boolean; held: HeldProduct } {
+  const existing = requireDb().prepare('SELECT * FROM held_products WHERE source_key = ?').get(input.sourceKey);
+  if (existing) return { created: false, held: rowToHeld(existing as Record<string, unknown>) };
+  // Barkod burada yalnız biçimce denetlenir: bekleme nedeni numaranın kendisi olabilir. Onayda tam denetlenir.
+  if (!/^\d{8,14}$/.test(input.barcode)) throw new LabelStoreValidationError('Barkod 8–14 rakam olmalı.');
+  if (!PHOTO_SOURCES.includes(input.photoSource)) throw new LabelStoreValidationError('photoSource geçersiz.');
+  if (!HELD_KINDS.includes(input.kind)) throw new LabelStoreValidationError('Bekleme türü geçersiz.');
+
+  const id = randomUUID();
+  const now = new Date().toISOString();
+  requireDb()
+    .prepare(
+      `INSERT INTO held_products
+         (id, source_key, barcode, batch, title, kind, reason, needed, photo_source, photos,
+          declared_product_kind, barcode_evidence, first_read, second_read, status, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)`,
+    )
+    .run(
+      id,
+      assertNonEmptyText(input.sourceKey, 'sourceKey'),
+      input.barcode,
+      assertNonEmptyText(input.batch, 'batch'),
+      input.title,
+      input.kind,
+      assertNonEmptyText(input.reason, 'reason'),
+      input.needed,
+      input.photoSource,
+      JSON.stringify(sanitizeHeldPhotos(input.photos)),
+      sanitizeProductKind(input.declaredProductKind, 'declaredProductKind'),
+      sanitizeBarcodeEvidence(input.barcodeEvidence, input.photoSource),
+      input.firstRead === null ? null : JSON.stringify(sanitizeRead(input.firstRead)),
+      input.secondRead === null ? null : JSON.stringify(sanitizeRead(input.secondRead)),
+      now,
+      now,
+    );
+  return { created: true, held: requireHeld(id) };
+}
+
+export function getHeldProduct(id: string): HeldProduct | null {
+  const row = requireDb().prepare('SELECT * FROM held_products WHERE id = ?').get(id);
+  return row ? rowToHeld(row as Record<string, unknown>) : null;
+}
+
+function requireHeld(id: string): HeldProduct {
+  const held = getHeldProduct(id);
+  if (!held) throw new HeldProductNotFoundError('Bekleyen ürün bulunamadı.');
+  return held;
+}
+
+function requireOpenHeld(id: string): HeldProduct {
+  const held = requireHeld(id);
+  if (held.status !== 'open') throw new HeldProductStateError('Bu ürün için karar verilmiş; değiştirilemez.');
+  return held;
+}
+
+export function listHeldProducts(status?: HeldProductStatus): HeldProduct[] {
+  const rows = status
+    ? requireDb().prepare('SELECT * FROM held_products WHERE status = ? ORDER BY created_at ASC, source_key ASC').all(status)
+    : requireDb().prepare('SELECT * FROM held_products ORDER BY created_at ASC, source_key ASC').all();
+  return rows.map((row) => rowToHeld(row as Record<string, unknown>));
+}
+
+/** Açık kaydın taslağını ve/veya fotoğraf listesini yazar; okumalar ve gelen barkod değişmez. */
+export function updateHeldProduct(id: string, input: { draft?: HeldDraft; photos?: HeldPhoto[] }): HeldProduct {
+  const held = requireOpenHeld(id);
+  requireDb()
+    .prepare('UPDATE held_products SET draft = ?, photos = ?, updated_at = ? WHERE id = ?')
+    .run(
+      JSON.stringify(input.draft ?? held.draft),
+      JSON.stringify(sanitizeHeldPhotos(input.photos ?? held.photos)),
+      new Date().toISOString(),
+      id,
+    );
+  return requireHeld(id);
+}
+
+export function closeHeldProduct(id: string, input: { closedBy: string; reason: string }): HeldProduct {
+  requireOpenHeld(id);
+  const now = new Date().toISOString();
+  requireDb()
+    .prepare(`UPDATE held_products SET status = 'closed', decided_by = ?, decided_at = ?, close_reason = ?, updated_at = ? WHERE id = ?`)
+    .run(assertNonEmptyText(input.closedBy, 'closedBy'), now, assertNonEmptyText(input.reason, 'reason'), now, id);
+  return requireHeld(id);
+}
+
+/** Yanlışlıkla listeden çıkarılan kaydı geri açar. Onaylanmış kayıt geri açılamaz. */
+export function reopenHeldProduct(id: string): HeldProduct {
+  if (requireHeld(id).status !== 'closed') throw new HeldProductStateError('Yalnız listeden çıkarılmış ürün geri alınabilir.');
+  requireDb()
+    .prepare(`UPDATE held_products SET status = 'open', decided_by = NULL, decided_at = NULL, close_reason = NULL, updated_at = ? WHERE id = ?`)
+    .run(new Date().toISOString(), id);
+  return requireHeld(id);
+}
+
+/** Değeri iki makine okumasının ikisinden de farklı olan dolu alanlar: insanın yazdıkları. */
+function manualFieldNames(entry: LabelRead, reads: (LabelRead | null)[]): string[] {
+  const differs = reads.map((read) => new Set(read ? compareLabelReads(entry, read) : null));
+  const names: string[] = LABEL_TEXT_FIELD_KEYS.filter((key) => entry.fields[key] !== null);
+  const nutrition = entry.fields.nutritionPer100;
+  if (nutrition) {
+    if (nutrition.basis !== null) names.push('nutritionPer100.basis');
+    names.push(...LABEL_NUTRIENT_KEYS.filter((key) => nutrition[key] !== null).map((key) => `nutritionPer100.${key}`));
+  }
+  return names.filter(
+    (name) =>
+      !(name === 'ingredientsText' && entry.fields.ingredientsOrigin === 'food_name') &&
+      reads.every((read, index) => {
+        if (read === null) return true;
+        if (name.startsWith('nutritionPer100.') && differs[index]!.has('nutritionPer100')) return true;
+        return differs[index]!.has(name);
+      }),
+  );
+}
+
+/**
+ * Bekleyen ürünün onayı (ADR-012): aday + onaylı sürüm + kapanış TEK işlemde yazılır.
+ * Makine okumaları adayda değişmeden kalır; onaylanan değerler ayrıca humanEntry'dedir.
+ * Gözlem zamanı kullanılan en eski fotoğrafın tarihidir (güncellik abartılmaz).
+ * Ekrana ait koşullar (işaretler, fotoğraf desteği) held.ts'te denetlenir.
+ */
+export function approveHeldProduct(id: string, input: ApproveHeldInput): { held: HeldProduct; verified: VerifiedLabelProduct } {
+  const approvedBy = assertNonEmptyText(input.approvedBy, 'approvedBy');
+  const productKind = sanitizeProductKind(input.productKind, 'productKind');
+  const now = new Date().toISOString();
+  const entry = sanitizeRead({ reader: 'human_entry', model: null, readAt: now, fields: input.fields, unreadableFields: [] }, true);
+  if (!labelFieldsHaveContent(entry.fields)) throw new LabelStoreValidationError('Hiçbir alanı dolu olmayan kayıt onaylanamaz.');
+
+  return inTransaction(requireDb(), () => {
+    const held = requireOpenHeld(id);
+    const used = held.photos.filter((photo) => photo.slot !== null);
+    if (used.length === 0) throw new LabelStoreValidationError('Türü seçilmiş en az bir etiket fotoğrafı gerekli.');
+    const created = createCandidate({
+      barcode: input.barcode,
+      photoSource: held.photoSource,
+      photos: used.map(({ slot, ref, attribution }) => ({ slot: slot!, ref, attribution })),
+      observedAt: used.map((photo) => photo.takenAt).sort((a, b) => Date.parse(a) - Date.parse(b))[0]!,
+      declaredProductKind: held.declaredProductKind,
+      barcodeEvidence: input.barcode === held.barcode ? held.barcodeEvidence : null,
+    });
+    if (held.firstRead && held.secondRead) {
+      recordExtraction(created.id, held.firstRead);
+      recordVerification(created.id, held.secondRead, compareLabelReads(held.firstRead, held.secondRead));
+    }
+    requireDb().prepare('UPDATE label_candidates SET human_entry = ? WHERE id = ?').run(JSON.stringify(entry), created.id);
+    const verified = writeVerified(requireCandidate(created.id), {
+      fields: entry.fields,
+      productKind,
+      productKindSource: productKind === null ? null : 'approver',
+      approvedBy,
+      manualFields: manualFieldNames(entry, [held.firstRead, held.secondRead]),
+    });
+    requireDb()
+      .prepare(`UPDATE held_products SET status = 'approved', decided_by = ?, decided_at = ?, candidate_id = ?, updated_at = ? WHERE id = ?`)
+      .run(approvedBy, now, created.id, now, id);
+    return { held: requireHeld(id), verified };
+  });
 }

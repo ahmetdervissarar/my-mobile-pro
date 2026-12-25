@@ -232,6 +232,39 @@ export function productFactsSourceForVerified(verified: Pick<VerifiedLabelProduc
   return isPublishedListingSource(verified.photoSource) ? verified.photoSource : 'rafskoru_verified';
 }
 
+/**
+ * Onaylı kaydın alerjen bilgisi. Etikette liste yoksa ve gıdanın adı alerjenin
+ * kendisiyse (yumurta, bulgur, süt) ad beyan sayılır: yönetmelik bu durumda ayrıca
+ * "… içerir" yazılmasını istemez (ADR-011). Basılı cümle ad yüzünden DEĞİŞMEZ;
+ * olumsuz cümle ("içermez") varsa sonuç yine "bilinmiyor" kalır. Adı alerjen
+ * olmayan gıdada (pirinç) hiçbir şey üretilmez: "eksik" uyarısı kalır.
+ */
+function allergenInfoForVerified(fields: VerifiedLabelProduct['fields']): {
+  statementText: string | null;
+  allergenInfo: ProductFacts['allergenInfo'] | null;
+} {
+  const printed = allergenInfoFromLabelStatement(fields.allergenStatementText, fields.traceStatementText);
+  const fromPrinted = { statementText: printed?.statementText ?? null, allergenInfo: printed?.allergenInfo ?? null };
+  if (fields.ingredientsOrigin !== 'food_name' || !hasText(fields.ingredientsText)) return fromPrinted;
+
+  const named = allergenInfoFromLabelStatement(`${fields.ingredientsText} içerir.`, null)?.allergenInfo ?? null;
+  if (!named) return fromPrinted;
+  const combined = allergenInfoFromLabelStatement(
+    [`${fields.ingredientsText} içerir.`, fields.allergenStatementText].filter(hasText).join(' '),
+    fields.traceStatementText,
+  )?.allergenInfo;
+  if (!combined) return { statementText: fromPrinted.statementText, allergenInfo: null };
+  // "Kısmi" yalnız basılı cümleden gelir; sözlükteki gıda adı ("Buğday nişastası") kısmi sayılmaz.
+  const { partial: _namePartial, ...info } = combined;
+  const printedPartial =
+    allergenInfoFromLabelStatement(['Süt içerir.', fields.allergenStatementText].filter(hasText).join(' '), fields.traceStatementText)
+      ?.allergenInfo?.partial === true;
+  return {
+    statementText: fromPrinted.statementText,
+    allergenInfo: { ...info, source: 'label_food_name', ...(printedPartial ? { partial: true as const } : {}) },
+  };
+}
+
 /** Barkod için yalnız onaylı etiket kaydı varken (OFF'ta hiç yokken) kullanılır. */
 export function productFactsFromVerifiedLabel(verified: VerifiedLabelProduct): VerifiedLabelFactsResult {
   const source = productFactsSourceForVerified(verified);
@@ -240,13 +273,13 @@ export function productFactsFromVerifiedLabel(verified: VerifiedLabelProduct): V
   const nutriScore = deriveNutriScoreFromLabel(verified.fields, verifiedKind(verified));
   const grade = nutriScore.status === 'derived' ? nutriScore.derivation.grade : null;
 
-  const statement = allergenInfoFromLabelStatement(verified.fields.allergenStatementText, verified.fields.traceStatementText);
+  const statement = allergenInfoForVerified(verified.fields);
 
   const missingFields: ProductFactsMissingField[] = [];
   if (!productName) missingFields.push('productName');
   missingFields.push('imageUrl');
   if (!ingredientsText) missingFields.push('ingredientsText');
-  if (!statement?.allergenInfo) missingFields.push('allergens');
+  if (!statement.allergenInfo) missingFields.push('allergens');
   if (!grade) missingFields.push('nutrition', 'nutriScoreGrade');
   missingFields.push('novaGroup', 'trafficLight');
 
@@ -258,9 +291,10 @@ export function productFactsFromVerifiedLabel(verified: VerifiedLabelProduct): V
     novaGroup: null,
     trafficLight: null,
     ingredientsText,
+    ...(ingredientsText && verified.fields.ingredientsOrigin === 'food_name' ? { ingredientsOrigin: 'food_name' as const } : {}),
     // additives bilerek yok: boş dizi "katkısız" anlamına gelirdi (bkz. catalogAdapter.ts).
-    allergenInfo: statement?.allergenInfo ?? { dataStatus: 'unknown', declaredAllergens: [], traceAllergens: [], source: 'none' },
-    ...(statement ? { allergenStatementText: statement.statementText } : {}),
+    allergenInfo: statement.allergenInfo ?? { dataStatus: 'unknown', declaredAllergens: [], traceAllergens: [], source: 'none' },
+    ...(statement.statementText ? { allergenStatementText: statement.statementText } : {}),
     dataSource: source,
     ...(scoreScopeExclusionForVerified(verified) ? { scoreScopeExclusion: scoreScopeExclusionForVerified(verified) } : {}),
     isComplete: false,
@@ -337,7 +371,10 @@ export function mergeVerifiedLabelIntoFacts(
       fieldSources.ingredientsText = verifiedSource;
       filled.add('ingredientsText');
     } else if (normalizeForComparison(ingredientsText) !== normalizeForComparison(verifiedIngredients)) {
-      const verifiedWins = isVerifiedNewer(base.observedAt, verified.observedAt);
+      // Addan yazılan metin basılı bir listenin yerine geçemez (ADR-011); yalnız
+      // alerjen kontrolüne eklenir.
+      const verifiedWins =
+        verified.fields.ingredientsOrigin !== 'food_name' && isVerifiedNewer(base.observedAt, verified.observedAt);
       conflicts.push({
         field: 'ingredientsText',
         baseValue: ingredientsText,
@@ -439,6 +476,9 @@ export function mergeVerifiedLabelIntoFacts(
     ...base,
     productName,
     ingredientsText,
+    ...(ingredientsFromVerified && verified.fields.ingredientsOrigin === 'food_name'
+      ? { ingredientsOrigin: 'food_name' as const }
+      : {}),
     ...(allergenCheckIngredientsText ? { allergenCheckIngredientsText } : {}),
     // Beyan metni yalnız ek eşleşme içindir; tabandaki alerjen listeleri ve dataStatus değişmez.
     ...(verifiedStatement ? { allergenStatementText: verifiedStatement.statementText } : {}),

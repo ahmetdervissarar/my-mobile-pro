@@ -8,7 +8,8 @@
  *
  * Kurallar (fail-closed, tahmin yok):
  *   - Yalnız sabit sözlük kullanılır; ürün adı, kategori veya içindekilerden
- *     çıkarım yapılmaz. Alan, etiketin alerjen beyanı alanıdır.
+ *     çıkarım yapılmaz. Alan, etiketin alerjen beyanı alanıdır. Tek istisna
+ *     ADR-011: etikette liste yoksa insan onaylı gıda adı (verifiedLabelFacts).
  *   - Proje sahibi kararı (2026-12-22): beyan esnek okunur. Sözlük öğesi sözcük
  *     başında aranır, ek serbesttir ("sütü", "susam ürünleri"); fiilsiz listeler
  *     ("Süt ve süt ürünleri", "Pastörize inek sütü", "Laktoz") "içerir" sayılır.
@@ -211,6 +212,21 @@ function splitPieces(text: string): string[] {
     .flatMap((sentence) => sentence.split(/(?<=içerir|içermektedir)(?!\p{L})[\s,;]*/u))
     .map((piece) => piece.trim())
     .filter(Boolean);
+}
+
+/**
+ * Metinde sözlükle tanınan alerjenler. Karar ÜRETMEZ: yalnız onay ekranında "okumada geçiyordu,
+ * son metinde yok" hatırlatması içindir (ADR-012, labelStore/held.ts). Olumsuz parçadaki adlar
+ * ("Laktozsuz süt, yumurta") atılmaz, `named` içinde kalır; `stated` yalnız olumsuz olmayanlardır.
+ */
+export function mentionedAllergenTags(text: string, field: 'declared' | 'trace' = 'declared'): { named: string[]; stated: string[]; declared: string[] } {
+  const pieces = splitPieces(text).map((piece) => ({ ...parsePiece(piece, field), named: findTags(piece) }));
+  const unique = (tags: string[]) => [...new Set(tags)];
+  return {
+    named: unique(pieces.flatMap((piece) => piece.named)),
+    stated: unique(pieces.flatMap((piece) => piece.tags)),
+    declared: unique(pieces.filter((piece) => piece.kind === 'declared').flatMap((piece) => piece.tags)),
+  };
 }
 
 /**

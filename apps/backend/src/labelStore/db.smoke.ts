@@ -421,6 +421,8 @@ function approvedWithKind(declared: CreateCandidateInput['declaredProductKind'],
   raw.exec(`
     PRAGMA foreign_keys = OFF;
     CREATE TABLE eski AS SELECT * FROM label_candidates;
+    ALTER TABLE eski DROP COLUMN barcode_evidence;
+    ALTER TABLE eski DROP COLUMN human_entry;
     DROP TABLE label_candidates;
     CREATE TABLE label_candidates (
       id TEXT PRIMARY KEY, barcode TEXT NOT NULL,
@@ -440,6 +442,13 @@ function approvedWithKind(declared: CreateCandidateInput['declaredProductKind'],
 
   __resetLabelStoreDbForTesting(dbPath);
   assert.equal(getCandidate(intakeCandidate.id)!.status, 'approved', 'göç mevcut adayı korumalı');
+  assert.equal(getCandidate(intakeCandidate.id)!.barcodeEvidence, null, 'eski satırda barkod kanıtı bildirilmemiş olmalı');
+  assert.equal(createCandidate({ ...baseCandidate, barcodeEvidence: 'volunteer_entry' }).barcodeEvidence, 'volunteer_entry');
+  assert.throws(
+    () => createCandidate({ ...baseCandidate, photoSource: 'off_photo', barcodeEvidence: 'volunteer_entry' }),
+    /barcodeEvidence/,
+    'gönüllü kaydı dışında kullanılamaz',
+  );
   assert.equal(getCurrentVerified(BARCODE)!.candidateId, intakeCandidate.id, 'onaylı kaydın aday bağı korunmalı');
 
   const catalog = createCandidate({ ...baseCandidate, photoSource: 'manufacturer_catalog' });
